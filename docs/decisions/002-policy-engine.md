@@ -1,0 +1,3 @@
+# 002 Deterministic policy
+
+Accepted. Derive permissions by intersecting allowed dish categories and unioning canonical exclusions. Persist tightening under the authenticated JWT session. Recompute the whole cart after mutations and before any future preview or placement. A change can invalidate an existing cart without destroying it. Hard spending limits block writes. Default and high-value warnings are separate consent requirements.

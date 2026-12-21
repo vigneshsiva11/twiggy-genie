@@ -1,0 +1,157 @@
+import { and, eq, getTableColumns } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "../../../database/src/client.js";
+import {
+  carts,
+  items,
+  dishes,
+  restaurants,
+} from "../../../database/src/schema/index.js";
+import { Failure, did, budget } from "../../../contracts/src/index.js";
+import {
+  evaluateCart,
+  evaluateDish,
+  evaluateRestaurant,
+} from "../../../policy/src/index.js";
+import { type Actor, serialize, policy } from "../context.js";
+const common = {
+  version: z.int().nonnegative().optional(),
+  budget: budget.optional(),
+};
+const quantity = z.int().min(1).max(99);
+const command = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("read") }),
+  z.strictObject({
+    action: z.literal("add"),
+    dishId: did,
+    quantity,
+    ...common,
+  }),
+  z.strictObject({
+    action: z.literal("set"),
+    dishId: did,
+    quantity,
+    ...common,
+  }),
+  z.strictObject({ action: z.literal("remove"), dishId: did, ...common }),
+  z.strictObject({ action: z.literal("clear"), ...common }),
+]);
+function reject(v: { code: string; message: string }, dishId?: string): never {
+  throw new Failure(
+    v.code === "RESTAURANT_CLOSED" ? 409 : 422,
+    v.code,
+    v.message,
+    dishId ? { dishId } : undefined,
+  );
+}
+export async function cart(a: Actor, input: unknown, hours = false) {
+  const c = command.parse(input);
+  return db.transaction(async (tx) => {
+    await serialize(tx, a);
+    const [current] = await tx
+      .select()
+      .from(carts)
+      .where(and(eq(carts.user_id, a.user_id), eq(carts.status, "active")))
+      .for("update");
+    const p = await policy(tx, a, {
+      hard_budget_rupees: c.action === "read" ? undefined : c.budget,
+    });
+    const scope = eq(items.cart_id, current.id);
+    const load = () =>
+      tx
+        .select({ ...getTableColumns(dishes), quantity: items.quantity })
+        .from(items)
+        .innerJoin(dishes, eq(dishes.id, items.dish_id))
+        .where(scope)
+        .orderBy(dishes.id)
+        .for("share", { of: dishes });
+    const restaurant = async (id: string) =>
+      (
+        await tx
+          .select({
+            is_open: restaurants.is_open,
+            open_hours: restaurants.open_hours,
+          })
+          .from(restaurants)
+          .where(eq(restaurants.id, id))
+          .for("share")
+      )[0];
+    let rows = await load(),
+      version = current.version;
+    if (c.action !== "read") {
+      if (c.version !== undefined && version !== c.version)
+        throw new Failure(409, "CART_VERSION_CONFLICT", "Refresh the cart.");
+      if (c.action === "clear") await tx.delete(items).where(scope);
+      else {
+        const old = rows.find((d) => d.id === c.dishId);
+        const where = and(scope, eq(items.dish_id, c.dishId));
+        if (!old && c.action !== "add")
+          throw new Failure(404, "DISH_NOT_FOUND", "Dish absent from cart.");
+        if (c.action === "remove") await tx.delete(items).where(where);
+        else {
+          const [dish] = await tx
+            .select()
+            .from(dishes)
+            .where(eq(dishes.id, c.dishId))
+            .for("share");
+          if (!dish)
+            throw new Failure(404, "DISH_NOT_FOUND", "Dish unavailable.");
+          if (
+            current.restaurant_id &&
+            current.restaurant_id !== dish.restaurant_id
+          )
+            throw new Failure(
+              409,
+              "RESTAURANT_CART_CONFLICT",
+              "Clear the cart before changing restaurants.",
+            );
+          const issue =
+            evaluateRestaurant(await restaurant(dish.restaurant_id), hours)
+              .violations[0] ?? evaluateDish(p, dish).violations[0];
+          if (issue) reject(issue, dish.id);
+          const n =
+            c.quantity + (c.action === "add" ? (old?.quantity ?? 0) : 0);
+          if (n > 99)
+            throw new Failure(
+              400,
+              "INVALID_QUANTITY",
+              "Maximum quantity is 99.",
+            );
+          if (old)
+            await tx
+              .update(items)
+              .set({ quantity: n, updated_at: new Date() })
+              .where(where);
+          else
+            await tx
+              .insert(items)
+              .values({ cart_id: current.id, dish_id: dish.id, quantity: n });
+        }
+      }
+      rows = await load();
+      await tx
+        .update(carts)
+        .set({
+          version: ++version,
+          restaurant_id: rows[0]?.restaurant_id ?? null,
+          updated_at: new Date(),
+        })
+        .where(eq(carts.id, current.id));
+    }
+    const result = evaluateCart(
+      p,
+      rows,
+      rows.length ? await restaurant(rows[0].restaurant_id) : undefined,
+      hours,
+    );
+    if (!result.allowed && (c.action === "add" || c.action === "set"))
+      reject(result.violations[0], c.dishId);
+    return {
+      id: current.id,
+      version,
+      restaurant_id: rows[0]?.restaurant_id ?? null,
+      items: rows,
+      ...result,
+    };
+  });
+}
