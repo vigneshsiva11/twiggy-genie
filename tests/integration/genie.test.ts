@@ -444,3 +444,62 @@ it("a question mentioning an ID cannot complete a pending write", async () => {
   );
   expect((await cart()).items).toEqual([]);
 });
+
+it.each([
+  [404, "MODEL_NOT_FOUND", 1],
+  [429, "MODEL_RATE_LIMITED", 1],
+  [503, "MODEL_UNAVAILABLE", 2],
+] as const)(
+  "bounds Gemini attempts for HTTP %i without dispatching tools",
+  async (status, code, attempts) => {
+    const { send, cart } = await chat();
+    vi.stubEnv("GEMINI_API_KEY", randomUUID());
+    vi.stubEnv("GEMINI_MODEL", "test");
+    const generate = vi.fn(
+      async () => new Response("private diagnostic", { status }),
+    );
+    vi.stubGlobal("fetch", generate);
+    const result = await send("Craving hot soup");
+    expect(generate).toHaveBeenCalledTimes(attempts);
+    expect(result.data.code).toBe(code);
+    expect(JSON.stringify(result.events)).not.toContain("private diagnostic");
+    expect(result.events.some((e) => e.type === "tool_started")).toBe(false);
+    expect((await cart()).items).toEqual([]);
+  },
+);
+
+it("recovers a transient 503 before one authorized search", async () => {
+  const { send } = await chat();
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  const generate = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        candidates: [
+          {
+            finishReason: "STOP",
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    action: "search",
+                    query: "dosa",
+                    language: "en",
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+  vi.stubGlobal("fetch", generate);
+  const result = await send("Craving dosa");
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect(result.events.filter((e) => e.type === "tool_started")).toEqual([
+    { type: "tool_started", data: { name: "search_restaurants" } },
+  ]);
+  expect(result.last.type).toBe("message_completed");
+});

@@ -137,7 +137,7 @@ Run `pnpm exec vitest run tests/integration/mcp.test.ts tests/integration/lifecy
 
 ## Milestone 3 · Genie
 
-Run `pnpm migrate` and restart the server after upgrading. Use the same bearer token throughout a conversation. Common commands work without a remote model. For optional Gemini interpretation of unfamiliar language, set GEMINI_API_KEY and GEMINI_MODEL in the ignored .env file. Use a bare structured-output model ID available to your account, for example gemini-3.1-flash-lite if supported. Run `pnpm exec tsx scripts/gemini-smoke.ts` to make one live request. This can incur usage charges. No Gemini credential is needed by CI or local deterministic tests. Without configuration, unrecognized requests prompt clarification.
+Run `pnpm migrate` and restart the server after upgrading. Use the same bearer token throughout a conversation. Common commands work without a remote model. For optional Gemini interpretation of unfamiliar language, set GEMINI_API_KEY and GEMINI_MODEL in the ignored .env file. Use a bare structured-output model ID available to your account. A model listing alone does not prove that generation works. Check the actual intent response before relying on the model. MODEL_NOT_FOUND indicates HTTP 404. Check quota for MODEL_RATE_LIMITED. A transient HTTP 503 without Retry-After permits one retry before any tool runs. Run `pnpm exec tsx scripts/gemini-smoke.ts` to make one live request. This can incur usage charges. No Gemini credential is needed by CI or local deterministic tests. Without configuration, unrecognized requests prompt clarification.
 
 | Endpoint | Body | Response |
 |---|---|---|

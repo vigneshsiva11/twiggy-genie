@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { Failure, diet } from "../../../../packages/contracts/src/index.js";
 import { intentSchema, type Intent, type State } from "./contracts.js";
@@ -69,31 +70,43 @@ export async function interpretGemini(
   };
   const timeout = AbortSignal.timeout(12000);
   try {
-    const result = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
-        model +
-        ":generateContent",
-      {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.any([signal, timeout]),
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: instructions }] },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: JSON.stringify({ text, context }) }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: "application/json",
-            responseJsonSchema,
+    const deadline = AbortSignal.any([signal, timeout]);
+    const generate = () =>
+      fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          model +
+          ":generateContent",
+        {
+          method: "POST",
+          redirect: "error",
+          signal: deadline,
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key,
           },
-        }),
-      },
-    );
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: instructions }] },
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: JSON.stringify({ text, context }) }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0,
+              responseMimeType: "application/json",
+              responseJsonSchema,
+            },
+          }),
+        },
+      );
+    let result = await generate();
+    // Retry classification only, before any tool runs. Keep one shared deadline.
+    if (result.status === 503 && !result.headers.has("retry-after")) {
+      await result.body?.cancel();
+      await delay(500, undefined, { signal: deadline });
+      result = await generate();
+    }
     if (result.status === 404)
       throw new Failure(
         502,
