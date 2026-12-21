@@ -15,6 +15,15 @@ app.use(
   logging,
   helmet(),
   cors({ origin: config.CORS_ORIGIN }),
+  (req, _res, next) => {
+    // Reject ignored payloads before DELETE can interpret them as unconditional.
+    const hasBody =
+      Number(req.headers["content-length"]) > 0 ||
+      req.headers["transfer-encoding"] !== undefined;
+    if (hasBody && !req.is("application/json"))
+      throw new Failure(415, "VALIDATION_ERROR", "Use application/json.");
+    next();
+  },
   express.json({ limit: "16kb" }),
 );
 app.use((req, res, next) => {

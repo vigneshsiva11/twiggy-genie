@@ -127,3 +127,14 @@ it("auth throttles repeated attempts", async () => {
     (await api.post("/api/auth/login").send({}).expect(429)).body.error.code,
   ).toBe("RATE_LIMITED");
 });
+it("rejects unparsed DELETE bodies without discarding the cart version", async () => {
+  const token = await fresh();
+  const before = (await add(token).expect(200)).body;
+  await api
+    .delete("/api/cart")
+    .set("Authorization", "Bearer " + token)
+    .type("text")
+    .send('{"version":0}')
+    .expect(415);
+  expect((await call(token, "cart")).body).toEqual(before);
+});

@@ -16,7 +16,7 @@ export const errors: ErrorRequestHandler = (err, _req, res, _next) => {
   ) {
     const field = err instanceof z.ZodError ? err.issues[0]?.path[0] : null;
     failure = new Failure(
-      err.status === 413 ? 413 : 400,
+      [413, 415].includes(err.status) ? err.status : 400,
       field === "city"
         ? "UNSUPPORTED_CITY"
         : field === "quantity"
