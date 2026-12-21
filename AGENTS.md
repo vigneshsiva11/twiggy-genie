@@ -28,4 +28,6 @@ On failure capture the exact error without secrets, determine cause and related 
 
 Follow docs/EXECUTION_PLAN.md sequentially. Verify and commit each milestone before advancing, respecting explicit run limits. Defer bonuses until mandatory work passes. Update the plan, progress, test matrix and risk register after each milestone. Report changed modules, pass/fail/skip counts, live browser and MCP evidence, security checks, fixes, limitations, commit, publication, deployment and next readiness.
 
-Never create a public repository or push without explicit user approval. First inspect all history for secrets, confirm ignored sensitive files, verify brief unlock timing, authenticated owner and remote availability. Never overwrite an unrelated repository.
+After every successfully verified milestone, create a descriptive Git commit and push it to GitHub. Never push failing code, credentials, or incomplete work presented as complete.
+
+The user authorizes milestone pushes to the verified twiggy-genie origin. Obtain explicit approval for any new public repository or change of destination. First inspect all history for secrets, confirm ignored sensitive files, verify brief unlock timing, authenticated owner and remote availability. Never overwrite an unrelated repository.

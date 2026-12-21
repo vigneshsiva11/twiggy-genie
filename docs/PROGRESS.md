@@ -13,6 +13,6 @@ Setup verification is complete. M2 can begin in a separate run. Confirm the offi
 
 ## Blocked and pending
 
-- Publication requires explicit approval. No remote is configured. GitHub CLI is absent. Git Credential Manager lists vigneshsiva11. Read-only lookup of the proposed repository returned “Repository not found”. Recheck authenticated ownership, creation rights and name availability before publication.
-- Local .git creation was 21 Dec 2026 at 15:29:23 local time. Initial commit was 15:41:16 IST. Official brief unlock time is unverified.
+- Publication approved. GitHub authenticated the intended account and returned 404 for the proposed name during preflight.
+- Local .git creation was 21 Dec 2026 at 15:29:23 local time. Initial commit was 15:41:16 IST. The organizer confirmed the brief was live by 13:45 IST that day, before initialization.
 - M2–M7 are pending. No browser UI, MCP service or public deployment was verified.

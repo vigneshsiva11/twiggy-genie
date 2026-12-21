@@ -13,3 +13,4 @@ Targets are in December 2026, IST. The fixed deadline is **27 December at 11:59 
 | 7 Submission readiness | 27 Dec | Approved public repository, live frontend and MCP, docs and results | Fresh-token end-to-end order walkthrough and independent reproduction. User submits form |
 
 At every gate run typecheck, lint, build and all suites. Record evidence and unresolved risks in the companion documents.
+After every successfully verified milestone, create a descriptive Git commit and push it to GitHub. Never push failing code, credentials, or incomplete work presented as complete.

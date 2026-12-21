@@ -8,3 +8,12 @@ dist/
 data/original/
 *.log
 coverage/
+# Local databases and private credentials
+*.sqlite*
+*.db
+*.dump
+*.pem
+*.key
+*.pfx
+*.p12
+.pgpass
