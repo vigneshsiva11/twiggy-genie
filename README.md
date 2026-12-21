@@ -64,7 +64,7 @@ Invoke-RestMethod "$api/session/restrictions" -Method Patch -Headers $headers -C
 
 ## REST contract
 
-Paths below are relative to /api. Send application/json. Errors contain error.code, error.message and optional details. Unknown fields are rejected.
+Paths below are relative to /api. Send application/json. Unsupported nonempty request bodies return HTTP 415 before any mutation. Errors contain error.code, error.message and optional details. Unknown fields are rejected.
 
 - Public POST /auth/register and /auth/login take email and password (12–128 characters). POST /eval/token accepts exactly the four example fields. Each returns a token valid for two hours. All other API routes require a Bearer token.
 - GET /auth/me and GET or PATCH /profile use the token owner. Profile fields are diet, allergens and default_budget_rupees. Registration defaults to veg, no declared allergens and ₹500. Confirm the profile before relying on these defaults. Supported diets are veg, jain, eggetarian and nonveg. Budgets are integer ₹1–100000.
