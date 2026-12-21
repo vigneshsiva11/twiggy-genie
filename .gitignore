@@ -17,3 +17,9 @@ coverage/
 *.pfx
 *.p12
 .pgpass
+
+# Local Codex instructions and planning documents
+/AGENTS.md
+/docs/EXECUTION_PLAN.md
+/docs/PROGRESS.md
+/docs/RISK_REGISTER.md
