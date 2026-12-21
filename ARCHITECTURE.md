@@ -33,8 +33,17 @@ ETA adds prep minutes to rounded-up Haversine travel minutes at 24 km/h using a 
 | Chennai | 13.0827 | 80.2707 |
 | Pune | 18.5204 | 73.8567 |
 
+
+## Streamable HTTP and checkout
+
+The official SDK handles MCP at /mcp. Every request verifies the bearer. An in-process map binds each transport ID to the verified user and JWT session. A process accepts up to 500 sessions with a 15-minute idle timeout. Use one instance or sticky routing and a proxy that supports streaming without buffering. A server restart requires a fresh MCP initialization. Reconnect with the same valid token to retain persisted restrictions and pending checkout.
+
+Tool arguments come from strict Zod schemas. Search, cart and policy are shared with REST. A preview takes a consistent locked snapshot and stores a five-minute confirmation. Each typed form response or signed terminal challenge advances one step under lock. A changed profile, address, session restriction, menu, amount or cart invalidates the proof. A conditional update checks expiry again after lock waits. Order creation, initial event, address and price snapshots, cart replacement and scoped receipt commit together. See [confirmation decision](docs/decisions/003-confirmation-security.md).
+
+Tracking and cancellation persist due transitions on demand using PostgreSQL time and a locked order row. This avoids a worker and survives downtime. Direct database readers may see the last reconciled status until a service call.
+
 ## Later integration and limits
 
-The future Streamable HTTP MCP adapter must verify tokens and call search, cart and tighten with a server-derived actor and the same hours setting. Genie may call discovery, cart and preview tools. Keep placement outside its tool registry. Treat text as untrusted data throughout. No model can approve a purchase. See [confirmation design](docs/decisions/003-confirmation-security.md).
+The future Genie host must use GENIE_TOOL_NAMES, keep token and approval handling private, and reserve placement for its trusted server handler. External clients expose all eight tools and are responsible for showing elicitation to people. No authentication protocol here proves physical human presence. See [walkthrough](docs/CODE_WALKTHROUGH.md).
 
-No placement, preview endpoint, confirmation consumption, simulator, order tracking or MCP transport exists yet. Transition definitions are provisional. No refresh, revocation, evaluation-account cleanup, distributed rate limiter or proxy trust configuration exists. Configure deployment-specific network controls, audit retention and cleanup before exposing the service publicly. Profile allergens are user-declared and catalog labels cannot guarantee absence of cross-contact.
+No frontend, hosted service, Genie, refresh, revocation, account cleanup or distributed rate limiter exists yet. Configure HTTPS, deployment-specific proxy controls, audit retention and cleanup before public hosting. Food safety relies on declared profile and menu data and cannot guarantee absence of cross-contact.

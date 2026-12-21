@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Order storage and interfaces are present. Confirmation, placement, tracking, MCP, Genie, frontend and evaluation execution are deferred.
+India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Genie, frontend, public hosting and evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
 
 ## First installation
 
@@ -74,3 +74,63 @@ Paths below are relative to /api. Send application/json. Unsupported nonempty re
 - GET or DELETE /cart reads or clears. POST /cart/items increments by quantity for dishId. PATCH /cart/items/:dishId sets quantity (1–99). DELETE /cart/items/:dishId removes. Mutations optionally take version for optimistic conflict detection and budget for that request. Persist ongoing spending limits via session restrictions.
 
 See [architecture](ARCHITECTURE.md) for assumptions and deployment limits.
+
+## Milestone 2 · MCP client guide
+
+For an existing M1 workspace, run `pnpm install --frozen-lockfile`, `pnpm migrate` and restart the server. A fresh installation uses the same setup above. Use the evaluation token example above with a fresh user. Configure a Streamable HTTP client for `http://127.0.0.1:3000/mcp` with the Authorization bearer header on **every** request. Use HTTPS outside local development. Browser origins must match CORS_ORIGIN. Use the SDK handshake, preserve Mcp-Session-Id and terminate the session when done.
+
+Example using the installed TypeScript SDK from a Node ES module with TWIGGY_TOKEN privately set in the environment:
+
+~~~js
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
+const client = new Client({ name: "example", version: "1.0" })
+const transport = new StreamableHTTPClientTransport(new URL("http://127.0.0.1:3000/mcp"), {
+  requestInit: { headers: { Authorization: "Bearer " + process.env.TWIGGY_TOKEN } }
+})
+await client.connect(transport)
+try {
+  console.log((await client.listTools()).tools.map(tool => tool.name))
+  const result = await client.callTool({ name: "get_menu", arguments: { restaurantId: "R001" } })
+  console.log(result.structuredContent)
+} finally {
+  await transport.terminateSession()
+  await client.close()
+}
+~~~
+
+### Tool examples
+
+Use the objects below as arguments. Replace angle-bracket placeholders with values from earlier results. Search and menu accept the REST filter names using JSON numbers, booleans and an array of allergens. Results include structuredContent and equivalent JSON text. Check isError and error.code before proceeding.
+
+| Tool | Arguments | Result |
+|---|---|---|
+| search_restaurants | {"city":"Bengaluru","diet":"veg","maxPrice":400,"allergens":["peanut"]} | Ranked restaurant summaries with matching dishes |
+| get_menu | {"restaurantId":"R001","limit":10} | Eligible menu page |
+| add_to_cart | {"dishId":"D0001","quantity":1,"version":0,"budget":400} | Incremented cart with server total |
+| view_cart | {} | Current contents, version and violations |
+| preview_order | {"budget":400} | Five-minute confirmation, summary, approval status and required steps |
+| place_order | {"confirmationId":"<preview UUID>","idempotencyKey":"<unique request UUID>"} | Original placement receipt with orderId |
+| track_order | {"orderId":"<order UUID>"} | Current status, items and event history |
+| cancel_order | {"orderId":"<order UUID>"} | Cancelled status or ORDER_NOT_CANCELLABLE |
+
+Use the same idempotency key for network retries of a placement. Use a new key for a new purchase. It must be 1–128 non-whitespace characters. Cart addition increments, so supply the expected version for stale-write protection. A budget on add applies to that request. Supply the hard budget at preview to bind it to checkout or persist it via PATCH /api/session/restrictions for the token. Tools never take a user ID, arbitrary address, price or approval flag.
+
+### Human approval
+
+A client advertising form elicitation must present each server challenge to the user. Review the summary and type the displayed phrase including its random code. Above the default budget, acknowledge the overrun. Above ₹2,000, separately approve the high value. Both apply when both thresholds are exceeded. A decline or incomplete response leaves placement blocked.
+
+Without forms, preview returns pending. In a trusted PowerShell terminal with the same evaluation token in $token, run the following from the project root. Use the actual confirmation ID and your trusted server origin. Never paste credentials into chat or tool inputs.
+
+~~~powershell
+$env:TWIGGY_TOKEN = $token
+$env:TWIGGY_ORIGIN = "http://127.0.0.1:3000"
+$confirmationId = Read-Host "Preview confirmation UUID"
+try { pnpm approve $confirmationId } finally { Remove-Item Env:TWIGGY_TOKEN }
+~~~
+
+The CLI requests an authenticated POST /api/confirmations/:id/challenge and sends the signed challenge and typed phrase to POST /api/confirmations/:id/approve. Challenges expire in 90 seconds. After approval return to the MCP client for place_order. Re-preview if the cart, profile, address, catalog or restrictions changed. Only use clients you trust to keep the credential private and display prompts faithfully.
+
+The simulator reconciles progress on track or cancel. At 30, 90, 180 and 300 seconds from placement it reaches ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED respectively. Only PLACED or ACCEPTED may be cancelled. Repeated cancellation reports the same terminal state. No real food is ordered.
+
+Run `pnpm exec vitest run tests/integration/mcp.test.ts tests/integration/lifecycle.test.ts --no-file-parallelism` for the real-client and lifecycle checks. See [architecture](ARCHITECTURE.md) for hosting constraints.

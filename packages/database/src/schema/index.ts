@@ -245,6 +245,9 @@ export const confirmations = pgTable(
     total_rupees: num(),
     delivery_address_id: uuid().notNull(),
     approval_level: str(),
+    session_id: uuid().notNull(),
+    request_budget_rupees: integer(),
+    approvals_received: num().default(0),
     expires_at: time().notNull(),
     consumed_at: time(),
     created_at: time().notNull().defaultNow(),
@@ -257,10 +260,10 @@ export const confirmations = pgTable(
     foreignKey({
       columns: [t.user_id, t.delivery_address_id],
       foreignColumns: [addresses.user_id, addresses.id],
-    }),
+    }).onDelete("cascade"),
     check(
       "valid_confirmation",
-      sql`total_rupees>0 and cart_version>=0 and expires_at>created_at`,
+      sql`total_rupees>0 and cart_version>=0 and expires_at>created_at and approvals_received between 0 and 3 and (request_budget_rupees is null or request_budget_rupees >= total_rupees)`,
     ),
   ],
 );

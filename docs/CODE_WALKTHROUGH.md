@@ -1,0 +1,41 @@
+# From a menu search to a simulated delivery
+
+Imagine asking for a vegetarian dosa under ₹400. The client sends a search, adds D0001 for ₹343 and asks for a preview. The server reads the saved address, current dish price and restrictions. A person reviews the proposed purchase through the client or a separate terminal. Only after the server records all required approvals can an external client submit a placement request. The server creates the order once and returns a receipt.
+
+## 1. Start and authenticate
+
+- [Server entry](../apps/server/src/index.ts) starts the Express [application](../apps/server/src/app.ts). It applies headers, request-size limits, media-type checks and [metadata-only logs](../packages/observability/src/index.ts). Rejecting ignored bodies prevents accidental unconditional writes. The readiness query checks catalog counts and the checkout migration.
+- [Accounts](../apps/server/src/controllers/accounts.ts) creates registered or evaluation users, an initial profile and one active cart. Evaluation users also get a synthetic default address. Address edits are owner-scoped. [Authentication](../apps/server/src/middleware/auth.ts) checks JWT signature, issuer, audience and expiry, looks up the user and builds an actor from their ID and signed token ID. Client arguments cannot select another owner.
+- [Gateway](../apps/server/src/mcp/index.ts) calls authenticate for each HTTP request. Initialization creates an SDK transport. Later requests supply the returned session header and the same bearer credential. A stolen transport ID alone cannot reopen a session. Reinitialize after idle eviction. Durable restrictions follow the token across transport reconnections.
+
+## 2. Choose a tool and check policy
+
+- [Tool registry](../apps/server/src/mcp/tools.ts) builds JSON Schemas from Zod. Its tool helper validates arguments before invoking commerce functions. createToolServer exposes eight external tools. The future Genie host must use GENIE_TOOL_NAMES, keep approval handling outside model control and never pass the bearer token to the model. The allowlist excludes place_order.
+- [Contracts](../packages/contracts/src/index.ts) define IDs, cities, budgets, coordinates and canonical allergens. [Commerce context](../packages/commerce/src/context.ts) persists tighter restrictions and serializes critical writes by locking the owner. [Policy](../packages/policy/src/index.ts) intersects diets, combines allergen exclusions and applies the strictest hard limit. evaluateCart checks the entire current cart. Default budget and high-value warnings trigger separate approval steps.
+- [Search](../packages/commerce/src/restaurants/index.ts) reads open restaurants and eligible dishes using [menu filters](../packages/commerce/src/menus/index.ts) and [ETA](../packages/commerce/src/eta/index.ts). The query omits descriptions so embedded instructions never reach the client. Sort and pagination are stable.
+- [Cart](../packages/commerce/src/carts/index.ts) handles reads and changes for both transports. It locks the active cart, checks version, restaurant and quantity, reloads prices and rolls back violations. A second restaurant cannot silently replace the first.
+
+## 3. Preview, review and approve
+
+[Checkout](../packages/commerce/src/orders/checkout.ts) contains the important boundary between an editable cart and a purchase.
+
+1. previewOrder calls readCheckout, which requires a nonempty cart and saved default address. It computes totals from database rows, checks safety and availability and hashes the ordered inputs. The confirmation lasts five minutes.
+2. A form-capable MCP host presents a fresh challenge at each step. A client without forms gets a pending preview. The [terminal helper](../scripts/approve.mjs) requests a signed 90-second challenge from the separate [approval routes](../apps/server/src/routes/approvals.ts). The signature binds the user, token session, confirmation, step and random code. Its audience differs from the authentication audience.
+3. approveOrder locks the owner and confirmation, checks the fingerprint again and increments only the expected step. For ₹2,058 with a ₹500 default, the person confirms the purchase, acknowledges exceeding ₹500 and separately approves the high value. A hard limit of ₹500 would prevent this preview entirely.
+4. verifyConfirmation rejects edits to address, profile, session, catalog or cart. Removing an address revokes its confirmations. A new login requires a new preview. A decline leaves outstanding steps incomplete. The server cannot independently prove that an external host displayed a prompt to a human. Use trusted clients.
+
+## 4. Commit exactly once
+
+placeOrder takes a confirmation ID and an idempotency key. It first locks the user and checks prior receipts. Repeating the exact request returns the original receipt. Reusing the key for different input fails. A different key cannot reuse a consumed confirmation.
+
+After revalidation, a conditional database update consumes the proof only if still unused and unexpired. createOrder writes the address snapshot, line prices, first event, converted cart and new active cart. The receipt is recorded in the same transaction. If any write fails, PostgreSQL rolls back the entire operation. The original receipt says PLACED even after delivery. Use track_order for current state.
+
+[Drizzle schema](../packages/database/src/schema/index.ts) enforces ownership links and unique keys. [Migrations](../packages/database/src/migrations) make the same schema reproducible. [Seed validation](../packages/database/src/seeds/load.ts) checks original JSON hashes, counts and relationships. The [database client](../packages/database/src/client.ts) supplies the shared connection pool.
+
+## 5. Track or cancel
+
+[Order definitions](../packages/commerce/src/orders/index.ts) define snapshots, ownership and legal transitions. The [lifecycle service](../packages/commerce/src/orders/lifecycle.ts) locks the owner's order and compares its creation timestamp to PostgreSQL time. On each track or cancellation request it records every transition already due. No in-memory timer needs to survive a restart. An overdue cancellation still persists progress before returning an error. Repeating a successful cancellation adds no event.
+
+## 6. Verify the path
+
+Run pnpm test from the repository root after setup. [MCP tests](../tests/integration/mcp.test.ts) start a real loopback HTTP listener, connect the official SDK client and test both consent paths, malicious input and races. The test client simulates the human answers for fixtures only. [Lifecycle tests](../tests/integration/lifecycle.test.ts) use a separate Node process to check recovery. See the [test matrix](TEST_MATRIX.md) for evidence.

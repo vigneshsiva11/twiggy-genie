@@ -5,14 +5,15 @@
 - Reverified main at f201cea. Frozen install, typecheck, lint, build and all 75 original tests passed.
 - Fixed unsupported DELETE payload handling in 11de9aa. A stale version sent as text/plain produced HTTP 200 and cleared the cart because Express skipped JSON parsing. Reject unsupported payloads before route dispatch and preserve HTTP 415. The focused regression now passes and verifies the cart is unchanged.
 - Reverified 76 tests and live HTTP against PostgreSQL. See [test matrix](TEST_MATRIX.md). Organizer files were left untouched.
-- Reviewed order status transitions, snapshots, ownership helper, repository interfaces and confirmation schema. Composite keys bind the cart and address to their owner. Implementations of issuance, consent, consumption and placement remain pending.
+- Reviewed order status transitions, snapshots, ownership helper, repository interfaces and confirmation schema. Composite keys bind the cart and address to their owner. M2 implements issuance, consent, consumption and placement.
 
-## Active and next
 
-Setup verification is complete. M2 can begin in a separate run. Confirm the official eight tool names, arguments and outputs before fixing the public contract. Add authenticated transport, trusted consent, transaction implementations, simulation and real-client verification per [plan](EXECUTION_PLAN.md).
+## Milestone 2 verified · 21 December
 
-## Blocked and pending
+- Migrated development and test PostgreSQL. Added Streamable HTTP /mcp, eight typed external tools, scoped transports, approval prompts, interactive fallback, transactional placement and persistent lifecycle reconciliation.
+- Passed frozen install, typecheck, lint, build and 99 tests. Real SDK tests exercised the full tool list and a separate compiled-server smoke check used the CLI to approve a synthetic ₹343 order, track PLACED and cancel it.
+- The public origin is https://github.com/vigneshsiva11/twiggy-genie. The organizer confirmed the brief was live before local initialization on 21 December.
 
-- Publication approved. GitHub authenticated the intended account and returned 404 for the proposed name during preflight.
-- Local .git creation was 21 Dec 2026 at 15:29:23 local time. Initial commit was 15:41:16 IST. The organizer confirmed the brief was live by 13:45 IST that day, before initialization.
-- M2–M7 are pending. No browser UI, MCP service or public deployment was verified.
+## Next and pending
+
+M3 can start after review. Use the restricted Genie tool allowlist and a trusted approval handler. Never give model code raw HTTP credentials or direct placement. No Genie, UI, public deployment or evaluation run yet. The external tool argument conventions are documented in README. Validate against any additional judge schemas if supplied.
