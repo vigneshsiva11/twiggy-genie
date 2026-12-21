@@ -2,7 +2,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 import { cart } from "../../../../packages/commerce/src/carts/index.js";
-import type { Actor } from "../../../../packages/commerce/src/context.js";
+import type {
+  Actor,
+  Checkpoint,
+} from "../../../../packages/commerce/src/context.js";
 import { Failure } from "../../../../packages/contracts/src/index.js";
 import { config } from "../config/index.js";
 import { GENIE_TOOL_NAMES, createToolServer } from "../mcp/tools.js";
@@ -19,9 +22,13 @@ const toolFailure = z.object({
 
 // The linked transports reuse the real MCP contracts without sending a bearer
 // token to a second HTTP listener. The client never advertises elicitation.
-export async function connectTools(actor: Actor, signal: AbortSignal) {
+export async function connectTools(
+  actor: Actor,
+  signal: AbortSignal,
+  checkpoint?: Checkpoint,
+) {
   const client = new Client({ name: "genie", version: "1" });
-  const server = createToolServer(actor);
+  const server = createToolServer(actor, checkpoint);
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const close = async () => {
     await Promise.allSettled([client.close(), server.close()]);
@@ -60,7 +67,12 @@ export async function connectTools(actor: Actor, signal: AbortSignal) {
           }),
         );
         return await Promise.race([
-          cart(actor, { ...args, action }, config.ENFORCE_OPEN_HOURS),
+          cart(
+            actor,
+            { ...args, action },
+            config.ENFORCE_OPEN_HOURS,
+            checkpoint,
+          ),
           interrupted,
         ]);
       }

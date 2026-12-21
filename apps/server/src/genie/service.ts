@@ -15,7 +15,12 @@ import {
   type Intent,
 } from "./contracts.js";
 import { confirm, explicit, prompt } from "./confirmation.js";
-import { reserve, finish, type Message } from "./conversations.js";
+import {
+  checkpointFor,
+  reserve,
+  finish,
+  type Message,
+} from "./conversations.js";
 
 type Metrics = { duration_ms: number; tokens: number; tool_count: number };
 async function interpret(
@@ -44,12 +49,13 @@ async function respond(
   message: Message,
   state: State,
   signal: AbortSignal,
+  checkpoint: ReturnType<typeof checkpointFor>,
   emit: (event: Event) => void,
   metrics: Metrics,
 ) {
   signal.throwIfAborted();
   if (message.confirmationId || explicit.test(message.text)) {
-    const result = await confirm(actor, message, state, signal);
+    const result = await confirm(actor, message, state, signal, checkpoint);
     if (result.type === "message_completed")
       emit({ type: "cart_updated", data: { items: [], total_rupees: 0 } });
     emit(result);
@@ -69,7 +75,7 @@ async function respond(
       budget: intent.budget,
     });
   }
-  const tools = await connectTools(actor, signal);
+  const tools = await connectTools(actor, signal, checkpoint);
   try {
     await orchestrate({
       intent,
@@ -139,7 +145,15 @@ export async function runTurn(
   }
   emit({ type: "message_started", data: { messageId: message.messageId } });
   try {
-    await respond(actor, message, state, signal, emit, metrics);
+    await respond(
+      actor,
+      message,
+      state,
+      signal,
+      checkpointFor(actor, id, message.messageId, state),
+      emit,
+      metrics,
+    );
   } catch (error) {
     delete state.pending;
     const failure = signal.aborted
@@ -158,6 +172,14 @@ export async function runTurn(
     });
   }
   metrics.duration_ms = Date.now() - started;
-  await finish(actor, id, message.messageId, state, events, metrics);
-  for (const event of events.slice(streamed)) send(event);
+  const committed = await finish(
+    actor,
+    id,
+    message.messageId,
+    state,
+    events,
+    metrics,
+  );
+  for (const event of committed.slice(committed === events ? streamed : 1))
+    send(event);
 }

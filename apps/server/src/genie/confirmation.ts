@@ -3,7 +3,10 @@ import {
   approveOrder,
   placeOrder,
 } from "../../../../packages/commerce/src/orders/checkout.js";
-import type { Actor } from "../../../../packages/commerce/src/context.js";
+import type {
+  Actor,
+  Checkpoint,
+} from "../../../../packages/commerce/src/context.js";
 import type { Message } from "./conversations.js";
 import type { Event, State } from "./contracts.js";
 import { config } from "../config/index.js";
@@ -43,6 +46,7 @@ export async function confirm(
   message: Message,
   state: State,
   signal: AbortSignal,
+  checkpoint: Checkpoint,
 ): Promise<Event> {
   const pending = state.pending;
   const hi = state.language === "hi";
@@ -81,6 +85,7 @@ export async function confirm(
       idempotencyKey: "genie-" + pending.confirmationId,
     },
     hours,
+    checkpoint,
   );
   state.orderId = receipt.orderId;
   delete state.pending;

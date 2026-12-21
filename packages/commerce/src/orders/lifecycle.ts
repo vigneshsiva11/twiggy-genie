@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Failure } from "../../../contracts/src/index.js";
 import { db } from "../../../database/src/client.js";
 import { events, lines, orders } from "../../../database/src/schema/index.js";
-import type { Actor } from "../context.js";
+import type { Actor, Checkpoint } from "../context.js";
 import { owned, transitions, type Status } from "./index.js";
 
 // Absolute offsets let a restarted server reconstruct every missed event.
@@ -18,14 +18,19 @@ export function trackOrder(actor: Actor, orderId: string) {
   return reconcile(actor, orderId, "track");
 }
 
-export function cancelOrder(actor: Actor, orderId: string) {
-  return reconcile(actor, orderId, "cancel");
+export function cancelOrder(
+  actor: Actor,
+  orderId: string,
+  checkpoint?: Checkpoint,
+) {
+  return reconcile(actor, orderId, "cancel", checkpoint);
 }
 
 async function reconcile(
   actor: Actor,
   orderId: string,
   action: "track" | "cancel",
+  checkpoint?: Checkpoint,
 ) {
   const scope = and(
     eq(orders.user_id, actor.user_id),
@@ -64,6 +69,8 @@ async function reconcile(
         .set({ status, updated_at: pending[pending.length - 1].occurred_at })
         .where(scope);
     }
+    if (action === "cancel" && (status as Status) === "CANCELLED")
+      await checkpoint?.(tx, { kind: "order", orderId, status: "CANCELLED" });
     const history = await tx
       .select({
         previous_status: events.previous_status,

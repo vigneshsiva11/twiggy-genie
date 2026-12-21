@@ -53,8 +53,16 @@ function select<T extends Dish>(ctx: Context, choices: T[], allowFocus = true) {
 
 async function discover(ctx: Context) {
   const { intent, state } = ctx;
-  const q =
+  const original =
     intent.query ?? (intent.action === "search" ? state.query : undefined);
+  // Keep dietary fields intact. Only strip leading texture or temperature words from discovery.
+  const q =
+    intent.action === "search"
+      ? original?.replace(
+          /^(?:(?:crispy|crunchy|hot|warm|garam|fresh|garma garam)\s+)+/i,
+          "",
+        )
+      : original;
   const result = await ctx.tool("search_restaurants", {
     ...(q ? { q } : {}),
     ...(state.budget ? { maxPrice: state.budget } : {}),

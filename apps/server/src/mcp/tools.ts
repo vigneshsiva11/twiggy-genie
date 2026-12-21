@@ -13,7 +13,10 @@ import {
   rid,
   Failure,
 } from "../../../../packages/contracts/src/index.js";
-import type { Actor } from "../../../../packages/commerce/src/context.js";
+import type {
+  Actor,
+  Checkpoint,
+} from "../../../../packages/commerce/src/context.js";
 import { search } from "../../../../packages/commerce/src/restaurants/index.js";
 import { cart } from "../../../../packages/commerce/src/carts/index.js";
 import {
@@ -167,7 +170,7 @@ function result(value: unknown, isError = false) {
   };
 }
 
-export function createToolServer(actor: Actor) {
+export function createToolServer(actor: Actor, checkpoint?: Checkpoint) {
   const server = new Server(
     { name: "twiggy-genie", version: "1.0.0" },
     { capabilities: { tools: {} } },
@@ -202,7 +205,7 @@ export function createToolServer(actor: Actor) {
         version: z.int().nonnegative().optional(),
         budget: budget.optional(),
       }),
-      (input) => cart(actor, { action: "add", ...input }, hours),
+      (input) => cart(actor, { action: "add", ...input }, hours, checkpoint),
     ),
     tool(
       "view_cart",
@@ -232,7 +235,7 @@ export function createToolServer(actor: Actor) {
       "cancel_order",
       "Cancel an eligible order you own.",
       orderRef,
-      ({ orderId }) => cancelOrder(actor, orderId),
+      ({ orderId }) => cancelOrder(actor, orderId, checkpoint),
     ),
   ];
   server.setRequestHandler(ListToolsRequestSchema, () => ({

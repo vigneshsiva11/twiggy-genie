@@ -67,3 +67,10 @@ export async function tighten(a: Actor, input: unknown) {
     return values;
   });
 }
+
+// The caller can persist a recovery receipt inside the same SQL transaction.
+// This callback is server-owned and never part of an MCP or HTTP input.
+export type MutationReceipt =
+  | { kind: "cart"; focus?: string; cart: Record<string, unknown> }
+  | { kind: "order"; orderId: string; status: "PLACED" | "CANCELLED" };
+export type Checkpoint = (tx: Tx, receipt: MutationReceipt) => Promise<void>;

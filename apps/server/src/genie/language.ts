@@ -137,7 +137,7 @@ export function parseMessage(input: string): Intent | undefined {
     .replace(quantities, " ")
     .replace(/\bd\d{4}\b/g, " ")
     .replace(
-      /\b(show|me|find|search|for|food|some|please|i|want|the|a|an|my|to|it|that|this|something|dish|from|cart|put|in|add|make|set|change|quantity|plates?|portions?|remove|delete|hata|hatao|do|karo|dikhao|chahiye|mera|daalo)\b/g,
+      /\b(show|me|find|search|for|food|some|please|i|want|the|a|an|my|to|it|that|this|something|dish|from|cart|put|in|add|make|set|change|quantity|plates?|portions?|of|remove|delete|hata|hatao|do|karo|dikhao|chahiye|mera|daalo)\b/g,
       " ",
     )
     .replace(/[,]/g, " ")

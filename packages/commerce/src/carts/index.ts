@@ -13,7 +13,7 @@ import {
   evaluateDish,
   evaluateRestaurant,
 } from "../../../policy/src/index.js";
-import { type Actor, serialize, policy } from "../context.js";
+import { type Actor, type Checkpoint, serialize, policy } from "../context.js";
 const common = {
   version: z.int().nonnegative().optional(),
   budget: budget.optional(),
@@ -51,7 +51,12 @@ function reject(v: { code: string; message: string }, dishId?: string): never {
     dishId ? { dishId } : undefined,
   );
 }
-export async function cart(a: Actor, input: unknown, hours = false) {
+export async function cart(
+  a: Actor,
+  input: unknown,
+  hours = false,
+  checkpoint?: Checkpoint,
+) {
   const c = command.parse(input);
   return db.transaction(async (tx) => {
     await serialize(tx, a);
@@ -164,12 +169,22 @@ export async function cart(a: Actor, input: unknown, hours = false) {
       (c.action === "add" || c.action === "set" || c.action === "replace")
     )
       reject(result.violations[0], c.dishId);
-    return {
+    const updated = {
       id: current.id,
       version,
       restaurant_id: rows[0]?.restaurant_id ?? null,
       items: rows,
       ...result,
     };
+    if (c.action !== "read") {
+      const focus =
+        c.action === "replace"
+          ? c.replacementId
+          : c.action === "add" || c.action === "set"
+            ? c.dishId
+            : undefined;
+      await checkpoint?.(tx, { kind: "cart", focus, cart: updated });
+    }
+    return updated;
   });
 }

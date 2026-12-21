@@ -21,7 +21,7 @@ import {
   evaluateCart,
   evaluateSessionRestrictions,
 } from "../../../policy/src/index.js";
-import { type Actor, serialize } from "../context.js";
+import { type Actor, type Checkpoint, serialize } from "../context.js";
 import { snapshot } from "./index.js";
 
 const previewInput = z.strictObject({ budget: budget.optional() });
@@ -338,6 +338,7 @@ export async function placeOrder(
   actor: Actor,
   input: z.input<typeof placementInput>,
   hours = false,
+  checkpoint?: Checkpoint,
 ) {
   const { confirmationId, idempotencyKey } = placementInput.parse(input);
   const fingerprint = hash([actor.session_id, confirmationId]);
@@ -387,6 +388,7 @@ export async function placeOrder(
       request_fingerprint: fingerprint,
       response_reference: orderId,
     });
+    await checkpoint?.(tx, { kind: "order", orderId, status: "PLACED" });
     return { orderId, status: "PLACED" as const };
   });
 }

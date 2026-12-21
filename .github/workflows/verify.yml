@@ -15,18 +15,19 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: twiggy_test
+          POSTGRES_DB: twiggy_synthetic_test
         ports:
           - "127.0.0.1:55439:5432"
         options: >-
-          --health-cmd "pg_isready -U postgres -d twiggy_test"
+          --health-cmd "pg_isready -U postgres -d twiggy_synthetic_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       DATABASE_URL: postgres://postgres@127.0.0.1:55439/postgres
-      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55439/twiggy_test
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55439/twiggy_synthetic_test
       JWT_ISSUER: twiggy-ci
       JWT_AUDIENCE: twiggy-ci
       CORS_ORIGIN: http://localhost:5173
+      TEST_CATALOG: synthetic
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
@@ -41,11 +42,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
-      - run: pnpm test:unit
+      - id: units
+        run: pnpm test:unit
       - name: Prepare isolated database
         run: |
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           DATABASE_URL="$TEST_DATABASE_URL" pnpm migrate
+      - name: Synthetic integration (all except private archive integrity)
+        id: integration
+        run: pnpm exec vitest run tests/integration --exclude "**/organizer.test.ts" --no-file-parallelism
+      - name: Synthetic security
+        id: security
+        run: pnpm test:security
       - name: Get authorized organizer archive on trusted main only
         id: catalog
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -53,8 +61,8 @@ jobs:
           ARCHIVE: ${{ secrets.TWIGGY_DATASET_URL }}
         run: |
           if [[ -z "$ARCHIVE" ]]; then
-            echo "::warning::TWIGGY_DATASET_URL is unset. Database integration and security suites require the private organizer archive."
-            echo "Database-backed suites **not run**. Configure TWIGGY_DATASET_URL." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::TWIGGY_DATASET_URL is unset. Private archive verification is blocked."
+            echo "Private catalog suite **blocked**. Configure TWIGGY_DATASET_URL." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           curl --proto '=https' --fail --silent --max-time 60 "$ARCHIVE" -o "$RUNNER_TEMP/catalog.zip"
@@ -63,7 +71,27 @@ jobs:
             unzip -p "$RUNNER_TEMP/catalog.zip" "twiggy_genie_v1/$file.json" > "data/original/$file.json"
           done
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - if: steps.catalog.outputs.ready == 'true'
-        run: pnpm test:integration
-      - if: steps.catalog.outputs.ready == 'true'
-        run: pnpm test:security
+      - name: Full private integration and security
+        id: private_tests
+        if: steps.catalog.outputs.ready == 'true'
+        env:
+          TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55439/twiggy_test
+          TEST_CATALOG: original
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const client=new pg.Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('create database twiggy_test'); await client.end()"
+          pnpm test:integration
+          pnpm test:security
+      - name: Summarize verification coverage
+        if: always()
+        run: |
+          {
+            echo '### Verification by catalog'
+            echo '- Unit tests — ${{ steps.units.outcome }}'
+            echo '- Synthetic integration — ${{ steps.integration.outcome }}'
+            echo '- Synthetic security — ${{ steps.security.outcome }}'
+            echo '- Full private suites (including original JSON and intent integrity) — ${{ steps.private_tests.outcome }}'
+            if [[ "${{ steps.catalog.outputs.ready }}" != true ]]; then
+              echo '- Blocked: private archive checks require trusted main, a successful download and TWIGGY_DATASET_URL.'
+            fi
+            echo '- Live Gemini calls excluded by design. Run the opt-in probe separately.'
+          } >> "$GITHUB_STEP_SUMMARY"

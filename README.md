@@ -137,7 +137,7 @@ Run `pnpm exec vitest run tests/integration/mcp.test.ts tests/integration/lifecy
 
 ## Milestone 3 · Genie
 
-Run `pnpm migrate` and restart the server after upgrading. Use the same bearer token throughout a conversation. Common commands work without a remote model. For optional Gemini interpretation of unfamiliar language, set GEMINI_API_KEY and GEMINI_MODEL in the ignored .env file. Use a bare structured-output model ID available to your account, for example gemini-2.5-flash if supported. Run `pnpm exec tsx scripts/gemini-smoke.ts` to make one live request. This can incur usage charges. No Gemini credential is needed by CI or local deterministic tests. Without configuration, unrecognized requests prompt clarification.
+Run `pnpm migrate` and restart the server after upgrading. Use the same bearer token throughout a conversation. Common commands work without a remote model. For optional Gemini interpretation of unfamiliar language, set GEMINI_API_KEY and GEMINI_MODEL in the ignored .env file. Use a bare structured-output model ID available to your account, for example gemini-3.1-flash-lite if supported. Run `pnpm exec tsx scripts/gemini-smoke.ts` to make one live request. This can incur usage charges. No Gemini credential is needed by CI or local deterministic tests. Without configuration, unrecognized requests prompt clarification.
 
 | Endpoint | Body | Response |
 |---|---|---|
@@ -165,4 +165,6 @@ Use the same messageId and identical fields only when retrieving a previous resu
 
 ### Continuous integration
 
-The [workflow](.github/workflows/verify.yml) installs the locked dependencies, checks types, lints, builds, runs unit tests and migrates an isolated PostgreSQL 17 service. On trusted main runs, database-backed tests require the GitHub Actions secret TWIGGY_DATASET_URL containing an authorized direct HTTPS download URL for the original archive. Only the three JSON files are extracted and checked by the importer. Without that secret the workflow warns and skips both database-backed suites. Pull requests never receive the catalog URL. Always run the complete suite locally before publishing.
+The [workflow](.github/workflows/verify.yml) installs the locked dependencies, checks types, lints, builds, runs unit tests and migrates an isolated PostgreSQL 17 service. Every run exercises synthetic integration and security suites without private data. Trusted main can also run the complete suites in a separate database using TWIGGY_DATASET_URL, an authorized HTTPS archive secret. Without it the summary marks private verification blocked. Pull requests never receive that URL. Run the complete suite locally before publishing.
+
+For an opt-in live check, use a disposable seeded development database with evaluation access enabled and run `pnpm exec tsx scripts/verify-live.ts`. This creates evaluation users and carts, sends 14 paid synthetic requests and exits unsuccessfully on a provider or application failure. Local commands use independent comparison probes that cannot execute tools.

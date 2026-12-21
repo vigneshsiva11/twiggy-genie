@@ -49,3 +49,11 @@ Run pnpm test from the repository root after setup. [MCP tests](../tests/integra
 6. **Deliver.** The [event contract](../apps/server/src/genie/contracts.ts) names safe progress events for React. The service streams tool names and timings, then saves state and the final response before sending it. A disconnect aborts further work where possible. Never retry a mutation blindly.
 
 [Language tests](../packages/commerce/tests/language.test.ts) cover interpretation. [Chat integration tests](../tests/integration/genie.test.ts) cover PostgreSQL state, SSE, tool execution, checkout and interruption. Synthetic provider responses test the adapter boundary. Only the separate live smoke script verifies a configured Gemini model.
+
+## Recovery after a lost response
+
+Reuse the original message UUID and payload on reconnect. The [conversation repository](../apps/server/src/genie/conversations.ts) checks ownership and the payload fingerprint before replay. An active request can return 409. After two minutes an unfinished reservation without a receipt becomes TURN_INTERRUPTED. Inspect the cart and order history before issuing a fresh command.
+
+The server passes a transaction callback through the authenticated adapter or trusted confirmation handler. Cart edits, placement and cancellation write a minimal response and updated context in the same PostgreSQL transaction as the commerce change. The callback checks the active message and clears pending approval. Losing that reservation rolls back the write. No model or network call runs inside the callback. Normal completion enriches only the old message with full events and metrics. A crash can leave just the minimal receipt and incomplete telemetry. A disconnect cannot undo a committed transaction.
+
+Gemini gets one attempt with a 12-second deadline. A missing model, quota exhaustion and service failure yield safe error codes. Deterministic commands still run independently. Search removes leading texture and temperature words for discovery. Saved restrictions remain authoritative.
