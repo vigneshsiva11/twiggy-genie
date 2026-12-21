@@ -296,3 +296,33 @@ export const retries = pgTable(
   },
   (t) => [unique().on(t.user_id, t.operation, t.key)],
 );
+
+export const conversations = pgTable(
+  "genie_conversations",
+  {
+    id: id(),
+    user_id: owner(),
+    session_id: uuid().notNull(),
+    state: jsonb().notNull(),
+    active_message: uuid(),
+    ...dates(),
+  },
+  (t) => [index("conversation_owner").on(t.user_id, t.session_id)],
+);
+export const messages = pgTable(
+  "genie_messages",
+  {
+    id: id(),
+    conversation_id: uuid()
+      .notNull()
+      .references(() => conversations.id),
+    message_id: uuid().notNull(),
+    fingerprint: str(),
+    events: jsonb(),
+    duration_ms: integer(),
+    tokens: num().default(0),
+    tool_count: num().default(0),
+    created_at: time().notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.conversation_id, t.message_id)],
+);

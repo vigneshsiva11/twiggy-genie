@@ -1,0 +1,69 @@
+name: Verify Twiggy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: twiggy_test
+        ports:
+          - "127.0.0.1:55439:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d twiggy_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:55439/postgres
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55439/twiggy_test
+      JWT_ISSUER: twiggy-ci
+      JWT_AUDIENCE: twiggy-ci
+      CORS_ORIGIN: http://localhost:5173
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test:unit
+      - name: Prepare isolated database
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          DATABASE_URL="$TEST_DATABASE_URL" pnpm migrate
+      - name: Get authorized organizer archive on trusted main only
+        id: catalog
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ARCHIVE: ${{ secrets.TWIGGY_DATASET_URL }}
+        run: |
+          if [[ -z "$ARCHIVE" ]]; then
+            echo "::warning::TWIGGY_DATASET_URL is unset. Database integration and security suites require the private organizer archive."
+            echo "Database-backed suites **not run**. Configure TWIGGY_DATASET_URL." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          curl --proto '=https' --fail --silent --max-time 60 "$ARCHIVE" -o "$RUNNER_TEMP/catalog.zip"
+          mkdir -p data/original
+          for file in dishes restaurants intents; do
+            unzip -p "$RUNNER_TEMP/catalog.zip" "twiggy_genie_v1/$file.json" > "data/original/$file.json"
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - if: steps.catalog.outputs.ready == 'true'
+        run: pnpm test:integration
+      - if: steps.catalog.outputs.ready == 'true'
+        run: pnpm test:security

@@ -33,6 +33,13 @@ const command = z.discriminatedUnion("action", [
     quantity,
     ...common,
   }),
+  z.strictObject({
+    action: z.literal("replace"),
+    dishId: did,
+    replacementId: did,
+    quantity: quantity.optional(),
+    ...common,
+  }),
   z.strictObject({ action: z.literal("remove"), dishId: did, ...common }),
   z.strictObject({ action: z.literal("clear"), ...common }),
 ]);
@@ -89,10 +96,17 @@ export async function cart(a: Actor, input: unknown, hours = false) {
           throw new Failure(404, "DISH_NOT_FOUND", "Dish absent from cart.");
         if (c.action === "remove") await tx.delete(items).where(where);
         else {
+          const targetId = c.action === "replace" ? c.replacementId : c.dishId;
+          if (c.action === "replace" && rows.some((row) => row.id === targetId))
+            throw new Failure(
+              409,
+              "REPLACEMENT_CONFLICT",
+              "Choose a different dish outside the cart.",
+            );
           const [dish] = await tx
             .select()
             .from(dishes)
-            .where(eq(dishes.id, c.dishId))
+            .where(eq(dishes.id, targetId))
             .for("share");
           if (!dish)
             throw new Failure(404, "DISH_NOT_FOUND", "Dish unavailable.");
@@ -110,7 +124,8 @@ export async function cart(a: Actor, input: unknown, hours = false) {
               .violations[0] ?? evaluateDish(p, dish).violations[0];
           if (issue) reject(issue, dish.id);
           const n =
-            c.quantity + (c.action === "add" ? (old?.quantity ?? 0) : 0);
+            (c.quantity ?? old!.quantity) +
+            (c.action === "add" ? (old?.quantity ?? 0) : 0);
           if (n > 99)
             throw new Failure(
               400,
@@ -120,7 +135,7 @@ export async function cart(a: Actor, input: unknown, hours = false) {
           if (old)
             await tx
               .update(items)
-              .set({ quantity: n, updated_at: new Date() })
+              .set({ dish_id: targetId, quantity: n, updated_at: new Date() })
               .where(where);
           else
             await tx
@@ -144,7 +159,10 @@ export async function cart(a: Actor, input: unknown, hours = false) {
       rows.length ? await restaurant(rows[0].restaurant_id) : undefined,
       hours,
     );
-    if (!result.allowed && (c.action === "add" || c.action === "set"))
+    if (
+      !result.allowed &&
+      (c.action === "add" || c.action === "set" || c.action === "replace")
+    )
       reject(result.violations[0], c.dishId);
     return {
       id: current.id,

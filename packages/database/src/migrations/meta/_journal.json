@@ -15,6 +15,13 @@
       "when": 1797849028510,
       "tag": "0001_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797851042473,
+      "tag": "0002_genie",
+      "breakpoints": true
     }
   ]
 }

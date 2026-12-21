@@ -10,6 +10,7 @@ import { commerce } from "./routes/commerce.js";
 import { errors } from "./errors/index.js";
 import { Failure } from "../../../packages/contracts/src/index.js";
 import { z } from "zod";
+import { genie } from "./routes/genie.js";
 import { gateway } from "./mcp/index.js";
 import { approvals } from "./routes/approvals.js";
 export const app = express();
@@ -42,7 +43,7 @@ app.get("/health", (_, res) => res.json({ ok: true }));
 app.get("/ready", async (_, res) => {
   try {
     const result = await db.execute(
-      sql`select (select count(*) from restaurants)=120 and (select count(*) from dishes)=3000 and to_regclass('public.users') is not null and exists (select 1 from information_schema.columns where table_schema='public' and table_name='order_confirmations' and column_name='approvals_received') as ok`,
+      sql`select (select count(*) from restaurants)=120 and (select count(*) from dishes)=3000 and to_regclass('public.users') is not null and to_regclass('public.genie_messages') is not null and exists (select 1 from information_schema.columns where table_schema='public' and table_name='order_confirmations' and column_name='approvals_received') as ok`,
     );
     if (result.rows[0].ok) {
       res.json({ ok: true });
@@ -54,7 +55,7 @@ app.get("/ready", async (_, res) => {
   throw new Failure(503, "NOT_READY", "Database unavailable or unseeded.");
 });
 app.use("/mcp", gateway);
-app.use("/api", routes, commerce, approvals);
+app.use("/api", routes, commerce, approvals, genie);
 app.use(() => {
   throw new Failure(404, "NOT_FOUND", "Unknown endpoint.");
 });

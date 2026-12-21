@@ -44,6 +44,16 @@ Tracking and cancellation persist due transitions on demand using PostgreSQL tim
 
 ## Later integration and limits
 
-The future Genie host must use GENIE_TOOL_NAMES, keep token and approval handling private, and reserve placement for its trusted server handler. External clients expose all eight tools and are responsible for showing elicitation to people. No authentication protocol here proves physical human presence. See [walkthrough](docs/CODE_WALKTHROUGH.md).
+Genie uses GENIE_TOOL_NAMES and reserves placement for its trusted server handler. External clients expose all eight tools and are responsible for showing elicitation to people. No authentication protocol here proves physical human presence. See [walkthrough](docs/CODE_WALKTHROUGH.md).
 
-No frontend, hosted service, Genie, refresh, revocation, account cleanup or distributed rate limiter exists yet. Configure HTTPS, deployment-specific proxy controls, audit retention and cleanup before public hosting. Food safety relies on declared profile and menu data and cannot guarantee absence of cross-contact.
+No frontend, hosted service, refresh, revocation, account cleanup or distributed rate limiter exists yet. Configure HTTPS, deployment-specific proxy controls, audit retention and cleanup before public hosting. Food safety relies on declared profile and menu data and cannot guarantee absence of cross-contact.
+
+## Genie processing and recovery
+
+Authenticated POST requests stream typed events from the transport-independent runTurn service. PostgreSQL stores structured context (language, bounded options, current dish, restrictions summary, pending confirmation and last order) per owner and JWT session. The same token shares cart and restriction state across chats. Chat history is never sent wholesale to a provider. Only the current text and bounded previous search context are eligible for Gemini. User text is untrusted and can contain private information. Do not send secrets in chat.
+
+The deterministic parser handles explicit commands, exclusions, budgets, quantities and negation. For an unfamiliar positive request the optional Gemini REST adapter uses constrained JSON and Zod. Search, cart inspection, tracking and clarification are the only model-directed outcomes. The host executes supported tools over a linked pair of SDK transports. Versioned set, remove and replace operations use the shared cart service directly because the external eight-tool contract has no corresponding edits. The model has no raw tool connection, credentials or checkout approval authority.
+
+The conversation repository reserves each message UUID and payload fingerprint under a row lock. It releases the lock before any network call. Progress streams immediately, while terminal events and updated context are committed before delivery. Repeating a completed message replays stored events. A crashed reservation never reexecutes automatically. After two minutes a different message can resume the conversation. Inspect authoritative cart and order state first. Commerce and chat commits are separate, so a failure between them can require manual recovery. The server records response events, latency, tool counts and reported token usage. Limit retention before public deployment.
+
+Only the typed handler can advance a pending chat preview. It compares the raw user response and confirmation reference, then uses the existing checkout service for revalidation, approval and idempotent placement. A source label is a client assertion. A trusted future voice interface must mark transcripts as voice and require a separate confirmation action. No audio pipeline is implemented.

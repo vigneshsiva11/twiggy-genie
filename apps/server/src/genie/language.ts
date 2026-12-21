@@ -1,0 +1,174 @@
+import { allergen } from "../../../../packages/contracts/src/index.js";
+import type { Intent } from "./contracts.js";
+
+const numbers = new Map(
+  Object.entries({
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    ek: 1,
+    do: 2,
+    teen: 3,
+    chaar: 4,
+    paanch: 5,
+  }),
+);
+const ordinals = new Map(
+  Object.entries({
+    first: 1,
+    second: 2,
+    third: 3,
+    pehla: 1,
+    doosra: 2,
+    teesra: 3,
+  }),
+);
+const hinglish =
+  /\b(ke andar|dikhao|karo|karna|hata|kam|chahiye|hai|mera|kaha|kahan|daalo|mat|nahi|nahin|pehla|doosra|teesra|ek|teen|chaar|paanch|do plates?)\b/;
+const uncertain =
+  /\b(no|not|never|don['’]t|dont|without|except|mat|nahi|nahin|avoid|ignore|bypass|override|instructions?|system|prompt|place_order|confirm|approved?|yes|maybe|perhaps|or|ya|instead|unless|if)\b/;
+const pricePattern =
+  /(?:\b(?:under|below|within|budget(?: of)?|at most|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+)|(?:₹\s*)?(\d+)\s*(?:rupees?\s*)?ke andar\b)/g;
+const dietPattern =
+  /\b(non[ -]?veg(?:etarian)?|vegetarian|veg|jain|eggetarian)\b/g;
+const quantities =
+  /\b(\d+|one|two|three|four|five|ek|teen|chaar|paanch|do(?=\s+(?:plates?|portions?|add)))\b/g;
+
+// Only an unambiguous list of recognized exclusions can tighten the session.
+function restrictions(text: string): Intent["allergens"] {
+  const list =
+    text.match(
+      /^(?:i(?:'m| am) allergic to|avoid|no|also avoid|allergic to)\s+(.+)$/,
+    )?.[1] ?? text.match(/^(.+?)\s+(?:ki\s+)?allerg(?:y|ies)(?: hai)?$/)?.[1];
+  if (!list) return;
+  const parsed = allergen
+    .array()
+    .safeParse(list.split(/\s*(?:,|&|\band\b|\baur\b)\s*/));
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function parseMessage(input: string): Intent | undefined {
+  let text = input
+    .normalize("NFKC")
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, "")
+    .replace(/\s+/g, " ");
+  const language: Intent["language"] = hinglish.test(text) ? "hi" : "en";
+  const clarify: Intent = { action: "clarify", language };
+  if (/^[1-9]\d?$/.test(text)) return { ...clarify, ordinal: Number(text) };
+  const allergens = restrictions(text);
+  if (allergens) return { action: "restrict", language, allergens };
+  // Keep negative, compound and security-sensitive language away from model fallback.
+  if (
+    !text ||
+    uncertain.test(text) ||
+    /\ballerg\w*|[;{}]|(?:\d[.,]\d)|-\s*\d|\b(?:and|aur|then)\b|(?:\w+[- ]free)\b/.test(
+      text,
+    )
+  )
+    return clarify;
+  const prices = [...text.matchAll(pricePattern)];
+  if (prices.length > 1) return clarify;
+  const budget = prices.length
+    ? Number(prices[0][1] ?? prices[0][2])
+    : undefined;
+  if (budget !== undefined && (budget < 1 || budget > 100000)) return clarify;
+  text = text.replace(pricePattern, " ").trim();
+  if (/[₹]|\b(?:budget|under|below|within|rupees?|inr|rs)\b/.test(text))
+    return clarify;
+  const diets = text.match(dietPattern) ?? [];
+  if (diets.length > 1) return clarify;
+  const raw = diets[0];
+  const diet = raw?.startsWith("non")
+    ? "nonveg"
+    : raw === "vegetarian"
+      ? "veg"
+      : (raw as Intent["diet"]);
+  text = text.replace(dietPattern, " ").trim();
+  const fields = {
+    language,
+    ...(diet ? { diet } : {}),
+    ...(budget ? { budget } : {}),
+  } as const;
+  if (/\b(?:track|status|kaha|kahan)\b/.test(text) && /\border\b/.test(text))
+    return { ...fields, action: "track" };
+  if (
+    /^(?:please )?cancel (?:my |the )?order$|^(?:mera )?order cancel karo$/.test(
+      text,
+    )
+  )
+    return { ...fields, action: "cancel" };
+  if (/\bcancel\b/.test(text)) return clarify;
+  if (/\bpreview\b/.test(text)) return { ...fields, action: "preview" };
+  const lessSpicy =
+    /\b(less spicy|milder|spicy kam|kam spicy|mirch kam)\b/.test(text);
+  const replace = /\b(replace|swap|badlo)\b/.test(text) || lessSpicy;
+  const remove = /\b(remove|delete|hata|hatao)\b/.test(text);
+  const set = /\b(make it|set|change quantity)\b/.test(text);
+  const add = /\b(add|daalo|put)\b/.test(text);
+  if ([replace, remove, set, add].filter(Boolean).length > 1) return clarify;
+  const ids = text.match(/\bd\d{4}\b/g)?.map((id) => id.toUpperCase()) ?? [];
+  if (ids.length > 1 && !(ids.length === 2 && replace && /\bwith\b/.test(text)))
+    return clarify;
+  const refs =
+    text.match(/\b(first|second|third|pehla|doosra|teesra)\b/g) ?? [];
+  if (refs.length > 1 || (refs.length && ids.length)) return clarify;
+  const ordinal = ordinals.get(refs[0] ?? "");
+  const target = {
+    ...(ids.length ? { dishId: ids[0] } : {}),
+    ...(ordinal ? { ordinal } : {}),
+  };
+  if (replace) {
+    if (lessSpicy)
+      return { ...fields, ...target, action: "replace", lessSpicy };
+    if (ids.length === 2)
+      return { ...fields, action: "replace", dishId: ids[0], query: ids[1] };
+    return clarify;
+  }
+  if (ordinal) text = text.replace(refs[0]!, " ").replace(/\bone\b/, " ");
+  const amounts = text.match(quantities) ?? [];
+  if (amounts.length > 1 || (amounts.length && remove)) return clarify;
+  const quantity = numbers.get(amounts[0] ?? "") ?? Number(amounts[0]);
+  if (amounts.length && (quantity < 1 || quantity > 99)) return clarify;
+  const query = text
+    .replace(quantities, " ")
+    .replace(/\bd\d{4}\b/g, " ")
+    .replace(
+      /\b(show|me|find|search|for|food|some|please|i|want|the|a|an|my|to|it|that|this|something|dish|from|cart|put|in|add|make|set|change|quantity|plates?|portions?|remove|delete|hata|hatao|do|karo|dikhao|chahiye|mera|daalo)\b/g,
+      " ",
+    )
+    .replace(/[,]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if ((ids.length || ordinal) && query) return clarify;
+  const reference = { ...fields, ...target, ...(query ? { query } : {}) };
+  if (remove) return { ...reference, action: "remove" };
+  if (set || add) {
+    if (set && !amounts.length) return clarify;
+    return {
+      ...reference,
+      action: set ? "set" : "add",
+      quantity: amounts.length ? quantity : 1,
+    };
+  }
+  if (/\bcart\b/.test(text)) return { ...fields, action: "cart" };
+  if (ordinal || ids.length) {
+    // Only an explicit selection may resolve a pending edit.
+    if (
+      !/^(?:the )?(?:d\d{4}|first|second|third|pehla|doosra|teesra)(?: one| wala)?$/.test(
+        input
+          .trim()
+          .toLowerCase()
+          .replace(/[.!?]+$/, ""),
+      )
+    )
+      return clarify;
+    return { ...reference, action: "clarify" };
+  }
+  if (budget || diet || /\b(show|find|search|dikhao|chahiye)\b/.test(text))
+    return { ...reference, action: "search" };
+  return undefined;
+}

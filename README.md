@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Genie, frontend, public hosting and evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
+India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Frontend, voice, public hosting and evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
 
 ## First installation
 
@@ -134,3 +134,35 @@ The CLI requests an authenticated POST /api/confirmations/:id/challenge and send
 The simulator reconciles progress on track or cancel. At 30, 90, 180 and 300 seconds from placement it reaches ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED respectively. Only PLACED or ACCEPTED may be cancelled. Repeated cancellation reports the same terminal state. No real food is ordered.
 
 Run `pnpm exec vitest run tests/integration/mcp.test.ts tests/integration/lifecycle.test.ts --no-file-parallelism` for the real-client and lifecycle checks. See [architecture](ARCHITECTURE.md) for hosting constraints.
+
+## Milestone 3 · Genie
+
+Run `pnpm migrate` and restart the server after upgrading. Use the same bearer token throughout a conversation. Common commands work without a remote model. For optional Gemini interpretation of unfamiliar language, set GEMINI_API_KEY and GEMINI_MODEL in the ignored .env file. Use a bare structured-output model ID available to your account, for example gemini-2.5-flash if supported. Run `pnpm exec tsx scripts/gemini-smoke.ts` to make one live request. This can incur usage charges. No Gemini credential is needed by CI or local deterministic tests. Without configuration, unrecognized requests prompt clarification.
+
+| Endpoint | Body | Response |
+|---|---|---|
+| POST /api/genie/conversations | {} | 201 with conversationId |
+| GET /api/genie/conversations/:id | none | Current structured state and busy flag |
+| POST /api/genie/conversations/:id/messages | messageId UUID, text (1–600 characters), optional source and confirmationId | Server-sent events over POST |
+
+Example using the existing PowerShell $api and $headers above with a fresh token:
+
+~~~powershell
+$chat = Invoke-RestMethod "$api/genie/conversations" -Headers $headers -Method Post -ContentType application/json -Body '{}'
+$path = "$api/genie/conversations/$($chat.conversationId)"
+$body = @{ messageId = [guid]::NewGuid(); text = 'Show vegetarian biryani' } | ConvertTo-Json
+(Invoke-WebRequest "$path/messages" -Headers $headers -Method Post -ContentType application/json -Body $body).Content
+Invoke-RestMethod $path -Headers $headers
+~~~
+
+Repeat with a new UUID per turn. Try “Under ₹300”, “Add the first one”, “Show my cart” or “Preview my order”. Try “500 ke andar veg food dikhao”, “2” and “Do plate add karo” to select the second option and request two plates. The server may reject the total. A session budget can only tighten. Use explicit IDs for edits such as “replace D0001 with D0003”. The cart service rechecks the complete proposed change before committing.
+
+Read the POST response using fetch and a streaming UTF-8 decoder. Split complete events on a blank line, then parse the data line as JSON. A single network chunk can contain partial or multiple events. The stream starts with message_started, reports tool_started and tool_completed, and may emit cart_updated. Terminal events are message_completed, confirmation_required, clarification_required or error. Before streaming starts, request errors use the usual HTTP JSON envelope.
+
+On confirmation_required, show the preview and preserve its confirmationId. Only after the user types the requested response, send a **new** message with that ID, source "typed" and the exact text, such as "Yes, confirm." or "Order confirm karo". Never auto-echo instructions. Budget and high-value steps require their own displayed amount and code. A generic yes, an unrelated turn or a voice response cannot complete checkout. Use “Track my order” or “Mera order kaha hai?” after placement.
+
+Use the same messageId and identical fields only when retrieving a previous result. A changed payload conflicts. A busy conversation returns HTTP 409. After disconnect, inspect the cart and conversation before starting a new mutation. A database write already in flight can finish even after the connection closes.
+
+### Continuous integration
+
+The [workflow](.github/workflows/verify.yml) installs the locked dependencies, checks types, lints, builds, runs unit tests and migrates an isolated PostgreSQL 17 service. On trusted main runs, database-backed tests require the GitHub Actions secret TWIGGY_DATASET_URL containing an authorized direct HTTPS download URL for the original archive. Only the three JSON files are extracted and checked by the importer. Without that secret the workflow warns and skips both database-backed suites. Pull requests never receive the catalog URL. Always run the complete suite locally before publishing.
