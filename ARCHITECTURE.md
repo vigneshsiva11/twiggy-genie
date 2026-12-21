@@ -46,7 +46,7 @@ Tracking and cancellation persist due transitions on demand using PostgreSQL tim
 
 Genie uses GENIE_TOOL_NAMES and reserves placement for its trusted server handler. External clients expose all eight tools and are responsible for showing elicitation to people. No authentication protocol here proves physical human presence. See [walkthrough](docs/CODE_WALKTHROUGH.md).
 
-No frontend, hosted service, refresh, revocation, account cleanup or distributed rate limiter exists yet. Configure HTTPS, deployment-specific proxy controls, audit retention and cleanup before public hosting. Food safety relies on declared profile and menu data and cannot guarantee absence of cross-contact.
+Token refresh, server-side revocation, account cleanup and distributed rate limits remain pending. Configure HTTPS, deployment-specific proxy controls, audit retention and cleanup before public hosting. Food safety relies on declared profile and menu data and cannot guarantee absence of cross-contact.
 
 ## Genie processing and recovery
 
@@ -57,3 +57,11 @@ The deterministic parser handles explicit commands, exclusions, budgets, quantit
 The conversation repository reserves each message UUID and payload fingerprint under a row lock. It releases the lock before any network call. Progress streams immediately, while terminal events and updated context are committed before delivery. Repeating a completed message replays stored events. A crashed reservation never reexecutes automatically. After two minutes a different message can resume the conversation. Inspect authoritative cart and order state first. Genie cart writes, placement and cancellation commit a replay receipt and conversation context in the commerce transaction. A delayed writer without the matching reservation rolls back. The server records response events, latency, tool counts and reported token usage. Limit retention before public deployment.
 
 Only the typed handler can advance a pending chat preview. It compares the raw user response and confirmation reference, then uses the existing checkout service for revalidation, approval and idempotent placement. A source label is a client assertion. A trusted future voice interface must mark transcripts as voice and require a separate confirmation action. No audio pipeline is implemented.
+
+## Web boundary
+
+React and Vite render a static UI. Requests go to the same origin by default or directly to the configured HTTPS API origin. Render runs one Express service for authenticated chat, REST and MCP. Vercel serves only static build files. Neon holds application state. See the [deployment checklist](docs/DEPLOYMENT.md) for this target architecture.
+
+The client keeps its bearer, active conversation ID, up to 40 displayed turns and any outstanding retry payload in sessionStorage. This supports same-tab refresh. JavaScript running on the origin can read that storage. Logout clears the tab without revoking an already issued JWT. There is no cross-device chat history. React renders untrusted text as text. Tool events indicate progress only. No browser code has database or provider credentials.
+
+A message UUID is persisted before sending. After interruption the client offers a manual identical replay. HTTP cart writes include the last version and refresh authoritative state on completion or failure. A dedicated typed approval form uses the current server-issued confirmation and exact user input. Editing a cart can invalidate an earlier preview even if totals match. The server rechecks the fingerprint.

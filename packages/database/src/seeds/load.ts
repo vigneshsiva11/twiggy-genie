@@ -41,26 +41,34 @@ const dish = z.strictObject({
   prep_minutes: z.int().nonnegative(),
   rating,
 });
-function read<T>(file: string, schema: z.ZodType<T>, hash: string) {
-  const bytes = readFileSync("data/original/" + file + ".json");
+function read<T>(
+  directory: string,
+  file: string,
+  schema: z.ZodType<T>,
+  hash: string,
+) {
+  const bytes = readFileSync(directory + "/" + file + ".json");
   const result = schema.safeParse(JSON.parse(bytes.toString()));
   if (!result.success) throw Error(file + JSON.stringify(result.error.issues));
   if (createHash("sha256").update(bytes).digest("hex") !== hash.toLowerCase())
     throw Error(file + " differs from original archive");
   return result.data;
 }
-export async function seed() {
+export async function seed(directory = "data/original") {
   const rs = read(
+    directory,
     "restaurants",
     restaurant.array().length(120),
     "4B5456C2FC5D90E8F641A93BF0ED376503597E3EAB25F3B7B5B1142235EAED08",
   );
   const ds = read(
+    directory,
     "dishes",
     dish.array().length(3000),
     "C83E1DEA36BC499CC46E5B01205694A7C3315D16720AB6CAEA08B3ED15B15C23",
   );
   read(
+    directory,
     "intents",
     z
       .array(

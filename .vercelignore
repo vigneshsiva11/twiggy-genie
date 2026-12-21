@@ -1,0 +1,11 @@
+.local
+.env*
+.vercel
+data
+AGENTS.md
+docs
+*.zip
+dist
+node_modules
+coverage
+*.log

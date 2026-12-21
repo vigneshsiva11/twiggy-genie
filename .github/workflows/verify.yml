@@ -44,6 +44,8 @@ jobs:
       - run: pnpm build
       - id: units
         run: pnpm test:unit
+      - id: web
+        run: pnpm test:web
       - name: Prepare isolated database
         run: |
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
@@ -54,6 +56,11 @@ jobs:
       - name: Synthetic security
         id: security
         run: pnpm test:security
+      - name: Browser ordering on isolated synthetic PostgreSQL
+        id: browser
+        env:
+          BROWSER_CHANNEL: chrome
+        run: pnpm test:e2e
       - name: Get authorized organizer archive on trusted main only
         id: catalog
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -87,6 +94,8 @@ jobs:
           {
             echo '### Verification by catalog'
             echo '- Unit tests — ${{ steps.units.outcome }}'
+            echo '- Web tests — ${{ steps.web.outcome }}'
+            echo '- Chrome ordering — ${{ steps.browser.outcome }}'
             echo '- Synthetic integration — ${{ steps.integration.outcome }}'
             echo '- Synthetic security — ${{ steps.security.outcome }}'
             echo '- Full private suites (including original JSON and intent integrity) — ${{ steps.private_tests.outcome }}'

@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Frontend, voice, public hosting and evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
+India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Milestone 4A adds a responsive React ordering client. Public hosting verification, voice and official evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
 
 ## First installation
 
@@ -26,7 +26,7 @@ The setup script generates random local credentials and refuses to overwrite .en
 | DATABASE_URL, TEST_DATABASE_URL | Separate PostgreSQL URLs. Tests require a distinct database name ending in _test and check the connected database before migrating. |
 | POSTGRES_PASSWORD | Local Compose initialization only |
 | JWT_SECRET | Random 32-byte secret encoded as hex. Keep private and separate by environment. |
-| JWT_ISSUER, JWT_AUDIENCE | Required signing and verification values shared with future MCP |
+| JWT_ISSUER, JWT_AUDIENCE | Required signing and verification values shared with MCP |
 | PORT, NODE_ENV | HTTP port 3000 by default and runtime mode |
 | CORS_ORIGIN | Exact browser origin including scheme, no trailing slash |
 | ENFORCE_OPEN_HOURS | false by default. true additionally enforces IST hours. is_open always applies. |
@@ -168,3 +168,9 @@ Use the same messageId and identical fields only when retrieving a previous resu
 The [workflow](.github/workflows/verify.yml) installs the locked dependencies, checks types, lints, builds, runs unit tests and migrates an isolated PostgreSQL 17 service. Every run exercises synthetic integration and security suites without private data. Trusted main can also run the complete suites in a separate database using TWIGGY_DATASET_URL, an authorized HTTPS archive secret. Without it the summary marks private verification blocked. Pull requests never receive that URL. Run the complete suite locally before publishing.
 
 For an opt-in live check, use a disposable seeded development database with evaluation access enabled and run `pnpm exec tsx scripts/verify-live.ts`. This creates evaluation users and carts, sends 14 paid synthetic requests and exits unsuccessfully on a provider or application failure. Local commands use independent comparison probes that cannot execute tools.
+
+## React ordering client
+
+Run `pnpm build` and `pnpm start` after database setup, then open the server root. For hot reload run `pnpm dev` and `pnpm web:dev` in separate terminals. See [web setup and browser tests](apps/web/README.md) and [Render, Neon and Vercel deployment](docs/DEPLOYMENT.md).
+
+Register with a test email and a password of at least 12 characters. Set dietary preferences and a default delivery address in Profile. Use Explore or type “Dosa dikhao” in Chat. The cart uses current server prices. Preview and type each displayed approval yourself. Orders are simulated. Open the cart to track or cancel before preparation. Sign out to clear this tab's session. Avoid shared devices and never put credentials into chat.

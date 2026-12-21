@@ -8,5 +8,6 @@
     "skipLibCheck": true,
     "esModuleInterop": true
   },
-  "include": ["packages/**/*.ts", "apps/**/*.ts", "tests/**/*.ts"]
+  "include": ["packages/**/*.ts", "apps/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["apps/web"]
 }

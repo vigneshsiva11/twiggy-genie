@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+<defs><pattern id="rice" width="34" height="26" patternUnits="userSpaceOnUse"><rect width="34" height="26" fill="#f8edcf"/><path d="m4 7 8 3m12 8 5-6" stroke="#e4cf98" stroke-width="4" stroke-linecap="round"/></pattern>
+<g id="leaf"><path d="M0 0Q-17-84 71-90Q84-8 0 0" fill="#92be54"/><path d="m0 0 56-72M25-32l34-12M34-44l-3-26" stroke="#376043" fill="none" stroke-width="4"/></g>
+<g id="slice"><circle r="43" fill="#ec6946"/><circle r="32" fill="#a43626"/><path d="M-30 0H30M0-30V30" stroke="#ff9a66" stroke-width="7"/><circle r="9" fill="#ffd492"/></g>
+</defs><circle cx="250" cy="250" r="241" fill="#0c2c23"/><circle cx="250" cy="240" r="225" fill="url(#rice)" stroke="#fff9e9" stroke-width="23"/>
+<path d="M62 275Q50 93 249 43Q285 155 198 243Z" fill="#f5ad32"/>
+<g fill="#ffda78" stroke="#d98428" stroke-width="5" transform="rotate(22 170 160)"><rect x="100" y="105" width="63" height="57" rx="9"/><rect x="173" y="70" width="64" height="57" rx="9"/><rect x="145" y="160" width="68" height="60" rx="9"/></g>
+<use href="#leaf" transform="translate(291 221) scale(1.4)"/><use href="#leaf" transform="translate(302 220) rotate(-44) scale(1.4)"/><use href="#leaf" transform="translate(292 228) rotate(39) scale(1.25)"/>
+<use href="#slice" x="329" y="281"/><use href="#slice" x="272" y="340"/><use href="#slice" x="355" y="353"/>
+<use href="#leaf" transform="translate(226 304) rotate(186)"/><use href="#leaf" transform="translate(219 300) rotate(238)"/>
+<g fill="#477d44"><circle cx="172" cy="239" r="10"/><circle cx="216" cy="259" r="11"/><circle cx="264" cy="285" r="9"/><circle cx="249" cy="213" r="8"/></g></svg>
