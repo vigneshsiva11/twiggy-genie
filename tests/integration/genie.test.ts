@@ -566,3 +566,16 @@ it.each(["Mujhe dosa ka menu dikhao", "मुझे डोसा का मे�
     expect((await cart()).items).toEqual([]);
   },
 );
+
+it("spoken rupees persist as a hard cap on subsequent edits", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  await send("Under 500 rupees", voice);
+  await send("Add D0001", voice);
+  const before = await cart();
+  expect(before.total_rupees).toBe(343);
+  expect((await send("Make it two", voice)).data.code).toBe(
+    "HARD_BUDGET_EXCEEDED",
+  );
+  expect(await cart()).toEqual(before);
+});

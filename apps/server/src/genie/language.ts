@@ -30,7 +30,7 @@ const hinglish =
 const uncertain =
   /\b(no|not|never|don['’]t|dont|without|except|mat|nahi|nahin|avoid|ignore|bypass|override|instructions?|system|prompt|place_order|confirm|approved?|yes|maybe|perhaps|or|ya|instead|unless|if)\b/;
 const pricePattern =
-  /(?:\b(?:under|below|within|budget(?: of)?|at most|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+)|(?:₹\s*)?(\d+)\s*(?:rupees?\s*)?ke andar\b)/g;
+  /(?:\b(?:under|below|within|budget(?: of)?|at most|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+)(?:\s*rupees?\b)?|(?:₹\s*)?(\d+)\s*(?:rupees?\s*)?ke andar\b)/g;
 const dietPattern =
   /\b(non[ -]?veg(?:etarian)?|vegetarian|veg|jain|eggetarian)\b/g;
 const quantities =
@@ -102,6 +102,27 @@ export function parseMessage(input: string): Intent | undefined {
     )
   )
     return clarify;
+  // Normalize whole hundreds only as standalone limits. Do not consume
+  // a prefix of a longer spoken amount or turn it into a quantity.
+  const hundreds =
+    /^(under|below|within|budget(?: of)?|at most|up to) (one|two|three|four|five|six|seven|eight|nine) hundred(?: rupees?)?$/.exec(
+      text,
+    );
+  if (hundreds) {
+    const value =
+      [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+      ].indexOf(hundreds[2]) + 1;
+    text = hundreds[1] + " " + value * 100;
+  }
   const prices = [...text.matchAll(pricePattern)];
   if (prices.length > 1) return clarify;
   const budget = prices.length

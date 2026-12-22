@@ -76,3 +76,20 @@ it.each([
 ])("refuses ambiguous selection %s", (text) =>
   expect(parseMessage(text)?.action).toBe("clarify"),
 );
+
+it.each([
+  "under 500 rupees",
+  "Under five hundred rupees.",
+  "500 rupees ke andar",
+  "below ₹500",
+])("interprets a spoken budget %s", (text) => {
+  expect(parseMessage(text)).toMatchObject({ action: "search", budget: 500 });
+});
+it.each([
+  "under five hundred and ten rupees",
+  "under 500 rupees or 800",
+  "under 500.50 rupees",
+  "under zero rupees",
+])("clarifies unsupported or ambiguous prices %s", (text) =>
+  expect(parseMessage(text)?.action).toBe("clarify"),
+);
