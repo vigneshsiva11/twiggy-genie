@@ -1,6 +1,10 @@
 # Deployment checklist · competition demo
 
-Use a personal, non-commercial Vercel Hobby project, a single Render Free Node web service and a dedicated Neon Free PostgreSQL 17 database. Check available quota and billing settings before provisioning. Do not enable paid upgrades or overages. These instructions describe a target configuration, not a deployment receipt.
+Use a personal, non-commercial Vercel Hobby project, a single Render Free Node web service and a dedicated Neon Free PostgreSQL database (18 on the hosted service, 17 in CI). Check available quota and billing settings before provisioning. Do not enable paid upgrades or overages. For observed results see the [hosted verification record](TEST_MATRIX.md).
+
+### Deployed configuration
+
+The Vercel Hobby project twiggy-genie-web serves https://twiggy-genie-web-nine.vercel.app with VITE_API_ORIGIN set to https://twiggy-genie-api-o9nn.onrender.com. Use that exact Vercel origin for CORS_ORIGIN on the Render Free service twiggy-genie-api. The assigned frontend name has a suffix. The Render service uses the public Git repository on main. The Neon Free project twiggy-genie uses its production branch. The service was configured for gemini-3.5-flash-lite.
 
 ## 1. Database and catalog
 

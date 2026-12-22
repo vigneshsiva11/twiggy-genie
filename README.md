@@ -1,6 +1,14 @@
 # Twiggy Genie
 
-India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Milestone 4A adds a responsive React ordering client. Public hosting verification, voice and official evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
+India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Milestone 4A adds a responsive React ordering client. The competition demo is live. Voice and official evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
+
+## Hosted competition demo
+
+- [Open Twiggy Genie](https://twiggy-genie-web-nine.vercel.app/) on Vercel
+- [Backend health](https://twiggy-genie-api-o9nn.onrender.com/health) and [catalog readiness](https://twiggy-genie-api-o9nn.onrender.com/ready) on Render
+- [Authenticated MCP endpoint](https://twiggy-genie-api-o9nn.onrender.com/mcp) for Streamable HTTP clients. A browser without a bearer credential receives HTTP 401.
+
+Orders are simulated. Use synthetic test details. The free backend can take time to wake after inactivity. Check readiness before submitting a new message. See the [verification matrix](docs/TEST_MATRIX.md) for current evidence and limitations.
 
 ## First installation
 
