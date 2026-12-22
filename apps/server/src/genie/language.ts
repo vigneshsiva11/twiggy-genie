@@ -1,3 +1,4 @@
+import { conversational } from "./natural.js";
 import { allergen } from "../../../../packages/contracts/src/index.js";
 import type { Intent } from "./contracts.js";
 
@@ -26,7 +27,7 @@ const ordinals = new Map(
   }),
 );
 const hinglish =
-  /\b(ke andar|dikhao|karo|karna|hata|kam|chahiye|hai|mera|kaha|kahan|daalo|mat|nahi|nahin|pehla|doosra|teesra|ek|teen|chaar|paanch|do plates?)\b/;
+  /\b(mere|mein|pehle|isse|kar do|ke andar|dikhao|karo|karna|hata|kam|chahiye|hai|mera|kaha|kahan|daalo|mat|nahi|nahin|pehla|doosra|teesra|ek|teen|chaar|paanch|do plates?)\b/;
 const uncertain =
   /\b(no|not|never|don['’]t|dont|without|except|mat|nahi|nahin|avoid|ignore|bypass|override|instructions?|system|prompt|place_order|confirm|approved?|yes|maybe|perhaps|or|ya|instead|unless|if)\b/;
 const pricePattern =
@@ -53,6 +54,27 @@ function restrictions(text: string): Intent["allergens"] {
 // words so a qualifier cannot silently disappear from a cart command.
 const speechWords = new Map(
   Object.entries({
+    दो: "do",
+    एक: "ek",
+    प्लेट: "plate",
+    कर: "kar",
+    कम: "kam",
+    कार्ट: "cart",
+    मेरे: "mere",
+    में: "mein",
+    क्या: "kya",
+    है: "hai",
+    हटा: "hata",
+    चाहिए: "chahiye",
+    जैन: "jain",
+    तीखा: "spicy",
+    तीखी: "spicy",
+    पनीर: "paneer",
+    खाना: "food",
+    सस्ता: "sasta",
+    इससे: "isse",
+    कुछ: "kuch",
+    करना: "karna",
     दिखाओ: "dikhao",
     दिखाइए: "dikhao",
     दिखाना: "dikhao",
@@ -93,6 +115,8 @@ export function parseMessage(input: string): Intent | undefined {
   if (/^[1-9]\d?$/.test(text)) return { ...clarify, ordinal: Number(text) };
   const allergens = restrictions(text);
   if (allergens) return { action: "restrict", language, allergens };
+  const natural = conversational(text, language);
+  if (natural) return natural;
   // Keep negative, compound and security-sensitive language away from model fallback.
   if (
     !text ||

@@ -101,6 +101,13 @@ export async function search(
         )
           continue;
         if (
+          (f.deliveryOnly && address && address.city !== restaurant.city) ||
+          restaurant.id === f.excludeRestaurant ||
+          (f.exactName &&
+            dish.name.toLowerCase() !== f.exactName.toLowerCase()) ||
+          restaurant.rating < (f.minRestaurantRating ?? 0) ||
+          dish.spice_level < (f.minSpice ?? 0) ||
+          dish.spice_level > (f.maxSpice ?? 5) ||
           Math.min(restaurant.rating, dish.rating) < (f.minRating ?? 0) ||
           dish.price > (f.maxPrice ?? Infinity) ||
           dish.price > p.hard ||

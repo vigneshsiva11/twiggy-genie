@@ -126,6 +126,12 @@ export async function interpretGemini(
         "Cannot interpret this request.",
       );
     const intent = intentSchema.parse(JSON.parse(parts[0].text));
+    if (intent.operation || intent.filters)
+      throw new Failure(
+        502,
+        "INVALID_MODEL_OUTPUT",
+        "Unsupported model fields.",
+      );
     if (intent.dishId && !text.toUpperCase().includes(intent.dishId))
       throw new Failure(
         502,

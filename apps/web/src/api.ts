@@ -9,6 +9,8 @@ export type Dish = {
   name: string;
   price: number;
   restaurant_id: string;
+  city?: string;
+  eta_minutes?: number;
 };
 export type Restaurant = {
   id: string;

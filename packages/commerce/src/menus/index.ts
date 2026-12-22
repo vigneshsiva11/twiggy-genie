@@ -19,6 +19,18 @@ export const filters = z.strictObject({
   maxPrice: positive.optional(),
   minRating: number.pipe(z.number().min(0).max(5)).optional(),
   maxEta: positive.optional(),
+  minRestaurantRating: number.pipe(z.number().min(0).max(5)).optional(),
+  minSpice: number.pipe(z.int().min(0).max(5)).optional(),
+  maxSpice: number.pipe(z.int().min(0).max(5)).optional(),
+  exactName: z.string().min(1).max(100).optional(),
+  excludeRestaurant: z
+    .string()
+    .regex(/^R[0-9]{3}$/)
+    .optional(),
+  deliveryOnly: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   spiceLevel: number.pipe(z.int().min(0).max(5)).optional(),
   jainFriendly: z
     .enum(["true", "false"])

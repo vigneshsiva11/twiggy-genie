@@ -3,17 +3,43 @@ import { Mic, Square, VolumeX } from "lucide-react";
 
 interface Recognition {
   lang: string;
+  processLocally?: boolean;
   onstart: () => void;
   onend: () => void;
   onerror: (e: { error: string }) => void;
   onresult: (e: {
-    results: ArrayLike<ArrayLike<{ transcript: string }>>;
+    results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }>>;
   }) => void;
   start(): void;
   stop(): void;
   abort(): void;
 }
-type Engine = new () => Recognition;
+type Options = { langs: string[]; processLocally: true };
+type Engine = {
+  new (): Recognition;
+  available?: (o: Options) => Promise<string>;
+  install?: (o: Options) => Promise<boolean>;
+};
+function failure(error: string) {
+  switch (error) {
+    case "not-allowed":
+      return "Microphone blocked. Allow it in site settings or type.";
+    case "service-not-allowed":
+      return "Browser speech service disabled. Check your browser settings or type.";
+    case "network":
+      return navigator.onLine
+        ? "Speech service offline or unreachable. Nothing sent. Start recording again, use device recognition if available, or type."
+        : "Your device appears offline. Reconnect before retrying. Nothing sent.";
+    case "language-not-supported":
+      return "This language isn’t available in the selected mode. Switch language or type.";
+    case "audio-capture":
+      return "No microphone available. Check your input device or type.";
+    case "aborted":
+      return "Recording interrupted. Nothing sent. Start again or type.";
+    default:
+      return "Speech unclear. Try again or type.";
+  }
+}
 const browser = window as Window & {
   SpeechRecognition?: Engine;
   webkitSpeechRecognition?: Engine;
@@ -27,10 +53,56 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   const [language, choose] = useState("en-IN");
   const [phase, change] = useState("");
   const [notice, report] = useState("");
+  const [uncertain, flag] = useState(false);
   const [draft, review] = useState(false);
   const [playing, play] = useState(false);
   const [enabled, enable] = useState(false);
   const [spoken, allow] = useState(true);
+  const [local, device] = useState(false);
+  const [pack, setPack] = useState("");
+  const [installing, setInstalling] = useState(false);
+  useEffect(() => {
+    let disposed = false;
+    setPack("");
+    if (
+      enabled &&
+      EngineClass?.available &&
+      "processLocally" in EngineClass.prototype
+    ) {
+      EngineClass.available({ langs: [language], processLocally: true })
+        .then((result) => {
+          if (!disposed) setPack(result);
+        })
+        .catch(() => {
+          if (!disposed) setPack("unavailable");
+        });
+    }
+    return () => {
+      disposed = true;
+    };
+  }, [enabled, language, installing]);
+  async function install() {
+    if (!EngineClass?.install) return;
+    setInstalling(true);
+    try {
+      const ready = await EngineClass.install({
+        langs: [language],
+        processLocally: true,
+      });
+      if (ready) device(true);
+      report(
+        ready
+          ? "Device language ready. Start recording when ready."
+          : "Language download incomplete. Retry or type.",
+      );
+    } catch {
+      report(
+        "Cannot install the language pack. Check your browser settings or type.",
+      );
+    } finally {
+      setInstalling(false);
+    }
+  }
   const audible = useRef(false);
   useEffect(() => {
     audible.current = active && enabled && spoken;
@@ -64,14 +136,31 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     };
   }, [active]);
   function listen() {
-    if (!EngineClass || mic.current) return;
+    if (!EngineClass || mic.current || installing) return;
+    if (!local && !navigator.onLine) {
+      report(failure("network"));
+      return;
+    }
+    if (local && pack !== "available") {
+      report(
+        "Device language unavailable. Download it or select browser recognition.",
+      );
+      return;
+    }
+    // Cancel our own playback before capture. If the browser still reports
+    // active speech, keep the microphone closed until a new user gesture.
     silence();
+    if (window.speechSynthesis?.speaking) {
+      report("Audio still playing. Start recording again when quiet.");
+      return;
+    }
     report("");
     change("Waiting for microphone…");
     try {
       const current = new EngineClass();
       mic.current = current;
       current.lang = language;
+      if (local) current.processLocally = true;
       const valid = () => mic.current === current;
       current.onstart = () => {
         if (valid()) change("Listening…");
@@ -80,15 +169,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
         if (!valid()) return;
         mic.current = null;
         change("");
-        report(
-          ["not-allowed", "service-not-allowed"].includes(error)
-            ? "Microphone blocked. Check site permissions or type instead."
-            : error === "network"
-              ? "Speech service offline. Try again or type."
-              : error === "audio-capture"
-                ? "No microphone available. Type instead."
-                : "Speech unclear. Try again or type.",
-        );
+        report(failure(error));
       };
       current.onend = () => {
         if (valid()) {
@@ -108,6 +189,12 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
           report("Try a shorter, clearer request.");
           return;
         }
+        flag(
+          Array.from(results).some(
+            (r) =>
+              typeof r[0]?.confidence === "number" && r[0].confidence < 0.75,
+          ),
+        );
         setText(text);
         review(true);
       };
@@ -118,7 +205,15 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     }
   }
   function speak(text: string) {
-    if (!audible.current) return;
+    if (!audible.current || mic.current) return;
+    if (
+      /bearer\s|eyJ[\w-]+\.|password|api[_ -]?key|APPROVE HIGH VALUE|ACK BUDGET|https?:\/\//i.test(
+        text,
+      )
+    ) {
+      report("Review this reply on screen.");
+      return;
+    }
     silence();
     const fallback = () => {
       audio.current = null;
@@ -165,7 +260,9 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     if (draft)
       return (
         <div className="voice review-bar">
-          <strong role="status">Voice draft</strong>
+          <strong role="status">
+            Voice draft{uncertain ? " · Low confidence. Check every word." : ""}
+          </strong>
           <button
             type="button"
             onClick={() => {
@@ -195,13 +292,48 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
             <>
               <select
                 aria-label="Speech language"
-                disabled={blocked || recording}
+                disabled={blocked || recording || installing}
                 value={language}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  setPack("");
+                  report("");
+                }}
               >
                 <option value="en-IN">English (India)</option>
                 <option value="hi-IN">Hinglish / हिन्दी</option>
               </select>
+              {!recording && pack === "available" && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={local}
+                    onChange={(e) => {
+                      device(e.target.checked);
+                      report("");
+                    }}
+                  />
+                  On-device recognition
+                </label>
+              )}
+              {!recording &&
+                (pack === "downloadable" ||
+                  pack === "downloading" ||
+                  installing) &&
+                EngineClass.install && (
+                  <button
+                    type="button"
+                    disabled={installing || blocked}
+                    onClick={install}
+                  >
+                    {installing ? "Downloading…" : "Download offline language"}
+                  </button>
+                )}
+              {!recording && local && pack !== "available" && (
+                <button type="button" onClick={() => device(false)}>
+                  Use browser recognition
+                </button>
+              )}
               {recording ? (
                 <>
                   <button
@@ -226,7 +358,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
               ) : (
                 <button
                   type="button"
-                  disabled={blocked || occupied}
+                  disabled={blocked || occupied || installing}
                   onClick={listen}
                 >
                   Start recording
@@ -244,8 +376,10 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
                 Read replies aloud
               </label>
               <small>
-                Browser speech services may process audio online. Review text
-                before sending.
+                {local
+                  ? "Recognition stays on device."
+                  : "Browser speech services may process audio online."}{" "}
+                Review text before sending.
               </small>
             </>
           ) : (

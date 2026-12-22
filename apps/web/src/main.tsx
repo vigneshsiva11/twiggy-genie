@@ -414,6 +414,8 @@ function Workspace({
           </strong>
           <small>
             {d.id} · ₹{d.price}
+            {d.city && " · " + d.city}
+            {d.eta_minutes !== undefined && " · Est. " + d.eta_minutes + " min"}
           </small>
         </div>
         <button

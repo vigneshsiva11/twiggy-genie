@@ -579,3 +579,110 @@ it("spoken rupees persist as a hard cap on subsequent edits", async () => {
   );
   expect(await cart()).toEqual(before);
 });
+
+it("reviewed voice can decrease, undo once and never overwrite a newer edit", async () => {
+  const { send, cart, token } = await chat();
+  const voice = { source: "voice" };
+  await send("add D0001", voice);
+  await send("Do plate kar do.", voice);
+  expect((await cart()).items[0].quantity).toBe(2);
+  await send("Ek plate kam kar do.", voice);
+  expect((await cart()).items[0].quantity).toBe(1);
+  const id = randomUUID();
+  await send("Actually cancel that last change.", { ...voice, messageId: id });
+  const restored = await cart();
+  expect(restored.items[0].quantity).toBe(2);
+  await send("Actually cancel that last change.", { ...voice, messageId: id });
+  expect((await send("Undo my last edit", voice)).last.type).toBe(
+    "clarification_required",
+  );
+  expect(await cart()).toEqual(restored);
+  await send("Make it three", voice);
+  await call(token, "cart/items/D0001", "patch", { quantity: 4 }).expect(200);
+  expect((await send("Undo the last change", voice)).last.type).toBe(
+    "clarification_required",
+  );
+  expect((await cart()).items[0].quantity).toBe(4);
+});
+it("multi-constraint delivery uses actual filters and keeps session restrictions", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  const response = await send(
+    "Show two plates of spicy vegetarian South Indian food without peanuts in Bengaluru rated 4 within 120 minutes under 900 rupees",
+    voice,
+  );
+  const rows = z
+    .array(
+      z.object({
+        id: z.string(),
+        city: z.string(),
+        price: z.number(),
+        spice_level: z.number(),
+        eta_minutes: z.number(),
+      }),
+    )
+    .min(1)
+    .parse(response.data.choices);
+  for (const d of rows) {
+    expect(d.city).toBe("Bengaluru");
+    expect(d.spice_level).toBeGreaterThanOrEqual(3);
+    expect(d.eta_minutes).toBeLessThanOrEqual(120);
+    expect(d.price * 2).toBeLessThanOrEqual(900);
+  }
+  expect((await send("add D0010", voice)).data.code).toBe("ALLERGEN_CONFLICT");
+  expect((await send("add D0002", voice)).data.code).toBe("DIET_VIOLATION");
+  expect((await cart()).items).toEqual([]);
+});
+it("delivery-specific search rejects mismatched address cities and impossible times", async () => {
+  const { send } = await chat();
+  for (const request of [
+    "Show mild food in Mumbai within 60 minutes",
+    "Food that can arrive within 1 minute",
+  ]) {
+    const result = await send(request, { source: "voice" });
+    expect(result.data.choices).toEqual([]);
+    expect(result.last.text).toMatch(/preference/);
+  }
+});
+it("numbered selection drives ETA, that one, cheaper and milder suggestions", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  const initial = await send("Dosa dikhao", voice);
+  expect((await send("What is the delivery time?", voice)).last.type).toBe(
+    "clarification_required",
+  );
+  const rows = z
+    .array(z.object({ id: z.string(), price: z.number() }))
+    .min(2)
+    .parse(initial.data.choices);
+  await send("first", voice);
+  await send("add that one", voice);
+  expect((await cart()).items[0].id).toBe(rows[0].id);
+  const cheap = await send("Isse sasta kuch dikhao.", voice);
+  for (const d of z
+    .array(z.object({ price: z.number() }))
+    .parse(cheap.data.choices))
+    expect(d.price).toBeLessThan(rows[0].price);
+  const before = await cart();
+  await send("Find something less spicy than the previous option.", voice);
+  expect(await cart()).toEqual(before);
+});
+it("cart references never order, and an allergy applies to subsequent additions", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  await send("I am allergic to peanuts, remember that for this order.", voice);
+  expect((await send("add D0010", voice)).data.code).toBe("ALLERGEN_CONFLICT");
+  await send("add D0001", voice);
+  const eta = await send("What is the delivery time?", voice);
+  expect(Number(eta.data.eta_minutes)).toBeGreaterThan(0);
+  await send("add D0009", voice);
+  await send("Second wala hata do.", voice);
+  const before = await cart();
+  expect(before.items).toHaveLength(1);
+  expect(
+    (await send("Don't order yet, just show the total.", voice)).data
+      .total_rupees,
+  ).toBe(343);
+  await send("Paneer mat add karna.", voice);
+  expect(await cart()).toEqual(before);
+});

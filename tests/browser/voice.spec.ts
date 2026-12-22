@@ -5,6 +5,15 @@ async function open(page: Page, supported = true) {
   await page.addInitScript((available) => {
     // Only the speech boundary is synthetic. Auth, SSE, MCP and the database are real.
     class Recognition {
+      static async available() {
+        return "available";
+      }
+      get processLocally() {
+        return document.body.dataset.local === "yes";
+      }
+      set processLocally(value: boolean) {
+        document.body.dataset.local = value ? "yes" : "no";
+      }
       lang = "";
       onstart!: () => void;
       onresult!: (e: unknown) => void;
@@ -13,10 +22,13 @@ async function open(page: Page, supported = true) {
         document.body.dataset.language = this.lang;
         this.onstart();
         const error = document.body.dataset.failure;
-        if (error) this.onerror({ error });
+        if (error) {
+          this.onerror({ error });
+          this.stop();
+        }
       }
       stop() {
-        const results = [[{ transcript: "add D0002" }]];
+        const results = [[{ transcript: "add D0002", confidence: 0.45 }]];
         this.onresult({ results });
         this.onresult({ results });
       }
@@ -191,4 +203,57 @@ test("Hinglish voice asks for a missing list, then adds only after a fresh reque
   await expect(
     page.getByText("add to cart · Completed", { exact: true }),
   ).toHaveCount(1);
+});
+
+test("two network failures with late results, then a fresh on-device draft", async ({
+  page,
+}) => {
+  const button = await open(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST")
+      sent.push(r.method());
+  });
+  await page.evaluate(() => {
+    document.body.dataset.failure = "network";
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await button("Start recording").click();
+    await expect(page.getByText(/Speech service offline/)).toBeVisible();
+    await expect(page.getByLabel("Message Genie")).toHaveValue("");
+  }
+  await page.evaluate(() => {
+    delete document.body.dataset.failure;
+  });
+  await page.getByLabel("On-device recognition").check();
+  await button("Start recording").click();
+  await expect(page.locator("body")).toHaveAttribute("data-local", "yes");
+  await button("Stop").click();
+  await expect(page.getByText(/Low confidence/)).toBeVisible();
+  await button("Discard draft").click();
+  expect(sent).toHaveLength(0);
+});
+test("offline browser, interrupted capture and silence timeout leave typing available", async ({
+  page,
+}) => {
+  const button = await open(page);
+  await page.context().setOffline(true);
+  await button("Start recording").click();
+  await expect(page.getByText(/device appears offline/)).toBeVisible();
+  await page.context().setOffline(false);
+  await page.evaluate(() => {
+    document.body.dataset.failure = "aborted";
+  });
+  await button("Start recording").click();
+  await expect(page.getByText(/Recording interrupted/)).toBeVisible();
+  await page.evaluate(() => {
+    delete document.body.dataset.failure;
+  });
+  await page.clock.install();
+  await button("Start recording").click();
+  await expect(page.getByText(/Listening/)).toBeVisible();
+  await page.clock.fastForward(31000);
+  await expect(page.getByText(/Recording timed out/)).toBeVisible();
+  await page.getByLabel("Message Genie").fill("View cart");
+  await expect(button("Send message")).toBeEnabled();
 });

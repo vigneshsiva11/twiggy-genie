@@ -60,6 +60,15 @@ const filters = {
   maxPrice: budget.optional(),
   minRating: z.number().min(0).max(5).optional(),
   maxEta: budget.optional(),
+  minRestaurantRating: z.number().min(0).max(5).optional(),
+  minSpice: z.int().min(0).max(5).optional(),
+  maxSpice: z.int().min(0).max(5).optional(),
+  exactName: z.string().min(1).max(100).optional(),
+  excludeRestaurant: z
+    .string()
+    .regex(/^R[0-9]{3}$/)
+    .optional(),
+  deliveryOnly: z.boolean().optional(),
   spiceLevel: z.int().min(0).max(5).optional(),
   jainFriendly: z.boolean().optional(),
   page: budget.optional(),

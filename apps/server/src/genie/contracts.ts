@@ -1,11 +1,24 @@
 import { z } from "zod";
 import {
   did,
+  city,
+  rid,
   diet,
   budget,
   allergens,
 } from "../../../../packages/contracts/src/index.js";
 const language = z.enum(["en", "hi"]);
+const constraints = z.strictObject({
+  city: city.optional(),
+  cuisine: z.string().min(1).max(80).optional(),
+  minRestaurantRating: z.number().min(0).max(5).optional(),
+  maxEta: budget.optional(),
+  minSpice: z.int().min(0).max(5).optional(),
+  maxSpice: z.int().min(0).max(5).optional(),
+  maxPrice: budget.optional(),
+  excludeRestaurant: rid.optional(),
+  exactName: z.string().max(100).optional(),
+});
 export const intentSchema = z.strictObject({
   action: z.enum([
     "search",
@@ -27,6 +40,19 @@ export const intentSchema = z.strictObject({
   diet: diet.optional(),
   allergens: allergens.optional(),
   ordinal: z.int().min(1).max(150).optional(),
+  filters: constraints.optional(),
+  operation: z
+    .enum([
+      "decrease",
+      "undo",
+      "cheaper",
+      "milder",
+      "elsewhere",
+      "eta",
+      "reselect",
+      "negative",
+    ])
+    .optional(),
   lessSpicy: z.boolean().optional(),
   language,
 });
@@ -35,6 +61,15 @@ export const stateSchema = z.object({
   language,
   query: z.string().max(100).optional(),
   budget: budget.optional(),
+  filters: constraints.optional(),
+  undo: z
+    .strictObject({
+      cartId: z.string(),
+      version: z.int(),
+      id: did,
+      quantity: z.int().nonnegative(),
+    })
+    .optional(),
   candidates: z
     .array(
       z.object({
@@ -43,6 +78,8 @@ export const stateSchema = z.object({
         spice_level: z.number(),
         restaurant_id: z.string(),
         price: z.number(),
+        city: city.optional(),
+        eta_minutes: z.number().optional(),
       }),
     )
     .max(150),

@@ -69,3 +69,9 @@ it("overnight IST excludes closing time", () => {
     evaluateRestaurant(r, true, new Date("2026-01-01T20:30Z")).allowed,
   ).toBe(false);
 });
+
+it("profile and hard limit boundaries differ by one rupee", () => {
+  expect(evaluateBudget(p, 500).warnings).toEqual([]);
+  expect(evaluateBudget({ ...p, hard: 500 }, 500).allowed).toBe(true);
+  expect(evaluateBudget({ ...p, hard: 500 }, 501).allowed).toBe(false);
+});

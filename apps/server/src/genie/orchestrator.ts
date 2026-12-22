@@ -1,3 +1,4 @@
+import { city } from "../../../../packages/contracts/src/index.js";
 import { z } from "zod";
 import type { Context } from "./contracts.js";
 
@@ -6,10 +7,12 @@ const dish = z.object({
   name: z.string(),
   spice_level: z.number(),
   price: z.number(),
+  eta_minutes: z.number().optional(),
   restaurant_id: z.string(),
 });
 type Dish = z.infer<typeof dish>;
 const cartSchema = z.object({
+  id: z.string(),
   version: z.int(),
   items: z.array(dish.extend({ quantity: z.int() })),
   total_rupees: z.int(),
@@ -30,8 +33,8 @@ function clarify(ctx: Context, choices: Dish[] = []) {
         )
       : say(
           ctx,
-          "Please specify a dish ID or clarify the request.",
-          "Dish ID ya request clear karo.",
+          "Which dish or change did you mean?",
+          "Kaunsi dish ya badlav chahiye?",
         ),
     data: { choices },
   });
@@ -63,14 +66,35 @@ async function discover(ctx: Context) {
           "",
         )
       : original;
+  const filters = {
+    ...(intent.action === "search" && !intent.query ? state.filters : {}),
+    ...intent.filters,
+  };
+  const limit = Math.min(
+    state.budget ?? Infinity,
+    filters.maxPrice ?? Infinity,
+  );
+  const price = Math.floor(limit / (intent.quantity ?? 1));
+  if (price < 1) {
+    state.candidates = [];
+    delete state.focus;
+    return [];
+  }
   const result = await ctx.tool("search_restaurants", {
+    ...filters,
+    deliveryOnly: Boolean(filters.city || filters.maxEta),
+    ...(Number.isFinite(price) ? { maxPrice: price } : {}),
     ...(q ? { q } : {}),
-    ...(state.budget ? { maxPrice: state.budget } : {}),
   });
+  state.filters = filters;
   const groups = z
-    .array(z.object({ dishes: z.array(dish) }))
+    .array(z.object({ city: city.optional(), dishes: z.array(dish) }))
     .parse(result.items);
-  state.candidates = groups.flatMap((group) => group.dishes).slice(0, 10);
+  state.candidates = groups
+    .flatMap((group) =>
+      group.dishes.map((item) => ({ ...item, city: group.city })),
+    )
+    .slice(0, 10);
   state.query = q;
   delete state.focus;
   delete state.replacementFor;
@@ -80,7 +104,11 @@ async function search(ctx: Context) {
   const choices = await discover(ctx);
   const text = choices.length
     ? say(ctx, "Choose a dish by number or ID.", "Number ya ID se dish chuno.")
-    : say(ctx, "No eligible dishes found.", "Koi matching dish nahi mili.");
+    : say(
+        ctx,
+        "No eligible matches. Which preference should I change? Your diet and allergies stay in place.",
+        "Koi match nahi mila. Kaunsi preference badlein? Diet aur allergy rules rahenge.",
+      );
   ctx.emit({ type: "message_completed", text, data: { choices } });
 }
 function reportCart(
@@ -159,6 +187,7 @@ async function applyReplacement(
   replacementId: string,
 ) {
   const state = ctx.state;
+  delete state.undo;
   const result = await ctx.tool("replace_item", {
     dishId: source.id,
     replacementId,
@@ -217,6 +246,18 @@ async function edit(ctx: Context) {
       (intent.action === "add" || intent.action === "clarify"))
   )
     return replace(ctx, cart);
+  if (
+    intent.operation === "reselect" &&
+    !state.focus &&
+    state.candidates.length !== 1
+  )
+    return clarify(ctx, state.candidates);
+  if (intent.operation === "decrease") {
+    const line = select(ctx, cart.items);
+    if (!line || !intent.quantity || line.quantity <= intent.quantity)
+      return clarify(ctx, cart.items);
+    intent.quantity = line.quantity - intent.quantity;
+  }
   const adding = intent.action === "add";
   if (adding && intent.ordinal && !state.candidates.length)
     return offerMenu(ctx, cart);
@@ -241,11 +282,24 @@ async function edit(ctx: Context) {
     : removing
       ? "remove_item"
       : "set_quantity";
-  const result = await ctx.tool(name, {
-    dishId,
-    version: cart.version,
-    ...(removing ? {} : { quantity: intent.quantity ?? 1 }),
-  });
+  const undo = state.undo;
+  state.undo = {
+    cartId: cart.id,
+    version: cart.version + 1,
+    id: dishId,
+    quantity: cart.items.find((item) => item.id === dishId)?.quantity ?? 0,
+  };
+  let result: Record<string, unknown>;
+  try {
+    result = await ctx.tool(name, {
+      dishId,
+      version: cart.version,
+      ...(removing ? {} : { quantity: intent.quantity ?? 1 }),
+    });
+  } catch (error) {
+    state.undo = undo;
+    throw error;
+  }
   state.focus = removing ? undefined : dishId;
   state.candidates = [];
   delete state.replacementFor;
@@ -304,6 +358,104 @@ export async function orchestrate(ctx: Context): Promise<void> {
   }
   const quantity = state.awaitingAdd;
   delete state.awaitingAdd;
+  if (intent.operation === "negative") {
+    ctx.emit({
+      type: "clarification_required",
+      text: say(
+        ctx,
+        "Nothing changed. What would you like instead?",
+        "Kuch nahi badla. Kya chahiye?",
+      ),
+    });
+    return;
+  }
+  if (intent.operation === "undo") {
+    const cart = cartSchema.parse(await ctx.tool("view_cart", {}));
+    const undo = state.undo;
+    if (!undo || undo.cartId !== cart.id || undo.version !== cart.version) {
+      ctx.emit({
+        type: "clarification_required",
+        text: say(
+          ctx,
+          "Which cart item should I change?",
+          "Cart mein kya badlun?",
+        ),
+      });
+      return;
+    }
+    const action = !undo.quantity
+      ? "remove_item"
+      : cart.items.some((d) => d.id === undo.id)
+        ? "set_quantity"
+        : "add_to_cart";
+    delete state.undo;
+    const result = await ctx.tool(action, {
+      dishId: undo.id,
+      version: cart.version,
+      ...(undo.quantity ? { quantity: undo.quantity } : {}),
+    });
+    state.candidates = [];
+    delete state.focus;
+    return reportCart(ctx, result, true);
+  }
+  if (
+    intent.operation &&
+    ["milder", "cheaper", "elsewhere", "eta"].includes(intent.operation)
+  ) {
+    const choices = state.candidates.length
+      ? state.candidates
+      : cartSchema.parse(await ctx.tool("view_cart", {})).items;
+    const previous = state.focus
+      ? choices.find((d) => d.id === state.focus)
+      : choices.length === 1
+        ? choices[0]
+        : undefined;
+    if (!previous) return clarify(ctx, choices);
+    if (intent.operation === "eta") {
+      const result = await ctx.tool("get_menu", {
+        restaurantId: previous.restaurant_id,
+        limit: 50,
+        deliveryOnly: true,
+      });
+      const match = z
+        .array(dish)
+        .parse(result.items)
+        .find((d) => d.id === previous.id);
+      if (match?.eta_minutes === undefined) return clarify(ctx);
+      ctx.emit({
+        type: "message_completed",
+        text:
+          say(ctx, "Estimated delivery in about ", "Delivery ka estimate ") +
+          match.eta_minutes +
+          " min.",
+        data: { eta_minutes: match.eta_minutes },
+      });
+      return;
+    }
+    if (
+      (intent.operation === "milder" && previous.spice_level === 0) ||
+      (intent.operation === "cheaper" && previous.price <= 1)
+    ) {
+      ctx.emit({
+        type: "clarification_required",
+        text: "No lower match. Which preference should I change?",
+      });
+      return;
+    }
+    intent.filters =
+      intent.operation === "milder"
+        ? { maxSpice: previous.spice_level - 1 }
+        : intent.operation === "cheaper"
+          ? { maxPrice: previous.price - 1 }
+          : {
+              exactName: previous.name,
+              excludeRestaurant: previous.restaurant_id,
+            };
+    if (intent.operation === "elsewhere") intent.query = previous.name;
+    if (intent.operation === "milder" && state.filters)
+      delete state.filters.minSpice;
+    return search(ctx);
+  }
   // A bare number selects from the last displayed options only. Search alone
   // is never an instruction to add food.
   if (

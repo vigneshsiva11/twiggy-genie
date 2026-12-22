@@ -120,3 +120,7 @@ The local PostgreSQL suite covers voice-tagged English discovery followed by Hin
 On Render release 4b0e8f2, the fresh-chat ordinal probe returned ten options and left the cart empty. A separate hosted Chrome test with simulated recognition checked that the next reviewed request added the first displayed item once. In the live desktop microphone trial two submitted voice turns streamed successfully. The first rendered ten choices with no cart items. The second updated the cart to one item with quantity one. Both showed playback activity. Two subsequent browser speech network errors produced no new submitted turn. Keep recognition availability distinct from Genie interpretation and cart success.
 
 The earlier price parser left a trailing currency word in "under 500 rupees" and requested clarification. Parser tests cover numeric amounts with currency suffixes, standalone whole hundreds, and ambiguous prices. A voice-tagged PostgreSQL test sets a ₹500 cap, adds one ₹343 item and verifies a quantity change above the cap fails without changing the cart. This test uses submitted text, not recorded audio.
+
+### Voice reliability
+
+See [voice checks](VOICE_CHECKS.md) for the 40-case matrix, separate audio evidence, commands and acceptance criteria. Local verification passed 95 unit, 107 integration, 18 security and 8 web tests plus 11 Chrome journeys. Transcript simulation passed 40/40 and three reruns. One synthetic speech mismatch stopped before submission. Physical-device reliability remains open.

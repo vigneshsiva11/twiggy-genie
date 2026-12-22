@@ -164,6 +164,7 @@ export function checkpointFor(
     const next = { ...state, pending: undefined };
     const events: Event[] = [{ type: "message_started", data: { messageId } }];
     if (receipt.kind === "cart" || receipt.status === "PLACED") {
+      if (receipt.kind === "order") delete next.undo;
       next.candidates = [];
       delete next.awaitingAdd;
       delete next.replacementFor;

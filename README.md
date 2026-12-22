@@ -194,3 +194,9 @@ The reply can play aloud, including up to three choices. Use **Stop playback** o
 ### Hinglish voice selection
 
 For a menu, say “Mujhe dosa ka menu dikhao” or “मुझे डोसा का मेन्यू दिखाओ”. After Genie shows numbered options, “pehla wala add karo” adds the first displayed dish. Without an active list, Genie shows eligible options and waits for a new request. Review the new list before choosing. A retry of the original request only replays its response.
+
+### Recognition and recovery
+
+If the speech service fails, Genie leaves the cart and conversation alone. Try **Start recording** again, switch language, or type. Where Chrome offers **Download offline language**, choosing it downloads the selected language pack. Wait for the ready message, check **On-device recognition**, then start a new recording. Installation is optional and never triggers a command. Local recognition still needs connectivity to send a reviewed message to the ordering service.
+
+Read the entire draft, especially quantities and words such as “not” or “mat”. Correct mistakes before sending. A low-confidence notice is a prompt to double-check the draft. To stop a reply, use **Stop playback** or disable **Read replies aloud**. See [voice testing and evidence](docs/VOICE_CHECKS.md) for repeatable checks and limitations.
