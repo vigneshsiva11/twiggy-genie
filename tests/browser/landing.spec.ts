@@ -52,6 +52,7 @@ for (const [width, height] of [
       await expect(button("Send message")).toBeInViewport({ ratio: 1 });
       await page.setViewportSize({ width, height });
     }
+    await input.blur();
     await button("Send message").click();
     await expect(page.locator(".trace")).toContainText(
       "search restaurants · Completed",

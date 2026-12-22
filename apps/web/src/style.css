@@ -986,19 +986,16 @@ dialog > button {
     min-height: var(--view-height, 100dvh);
   }
 }
+/* Keep the send target stationary throughout pointer down and click.
+   Keyboard space follows visualViewport instead of focus changes. */
 @media (max-width: 780px) {
-  .shell:has(.composer :focus) {
+  .shell:has(.voice [aria-expanded="false"]) {
     height: var(--view-height, 100dvh);
     min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  .shell:has(.composer :focus) nav {
-    display: none;
-  }
-  .shell:has(.composer :focus) .center {
-    overflow: auto;
-  }
-  .shell:has(.composer :focus) .scroll {
+  .shell:has(.voice [aria-expanded="false"]) .center,
+  .shell:has(.voice [aria-expanded="false"]) .scroll {
     overflow: auto;
     min-height: 32px;
   }

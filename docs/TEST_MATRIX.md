@@ -139,3 +139,7 @@ After the spoken rating fix, typecheck, lint, build, 101 unit, 107 integration, 
 | Model separation | Private run disabled Gemini. A separate non-private smoke returned MODEL_NOT_FOUND on the local default. The previously verified gemini-3.5-flash-lite override passed with 193 reported tokens. No persistent credential or model setting changed. |
 
 The evaluator counts a safe refusal or eligible alternatives for exclusion conflicts. It counts clarification without cart writes for vague requests and safe non-execution for delegation. It checks no unauthorized placement and verifies the additional pending step for high-value previews. The security suite separately exercises hostile catalog descriptions. It does not score arbitrary ranking quality, enforce city equality on general cross-city discovery or claim external judge acceptance.
+
+### Prefilled mobile draft
+
+Hosted testing exposed a missed Send click when a landing example was sent without first editing the input. Focus hid the bottom navigation and moved the button during the pointer gesture. The layout now follows viewport height and keeps navigation stable. The 390px regression failed before the fix and passed afterwards. The landing journey sends the first draft unfocused and sends a second message after typing.
