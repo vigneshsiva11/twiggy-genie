@@ -53,6 +53,13 @@ function restrictions(text: string): Intent["allergens"] {
 // words so a qualifier cannot silently disappear from a cart command.
 const speechWords = new Map(
   Object.entries({
+    दिखाओ: "dikhao",
+    दिखाइए: "dikhao",
+    दिखाना: "dikhao",
+    मुझे: "mujhe",
+    मेनू: "menu",
+    मेन्यू: "menu",
+    का: "ka",
     पहला: "pehla",
     पहले: "pehla",
     दूसरा: "doosra",
@@ -194,7 +201,36 @@ export function parseMessage(input: string): Intent | undefined {
       return clarify;
     return { ...reference, action: "clarify" };
   }
-  if (budget || diet || /\b(show|find|search|dikhao|chahiye)\b/.test(text))
+  // Strip menu scaffolding only for read-only discovery, never an edit.
+  if (/\b(dikhao|chahiye|menu)\b/.test(text)) {
+    const words = query
+      .replace(/^mujhe\s+|^mujhe$/, "")
+      .replace(/\b(?:ka )?menu\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const terms = new Map(
+      Object.entries({
+        डोसा: "dosa",
+        दोसा: "dosa",
+        मसाला: "masala",
+        इडली: "idli",
+        बिरयानी: "biryani",
+        पनीर: "paneer",
+        पिज़्ज़ा: "pizza",
+        पिज्जा: "pizza",
+      }),
+    );
+    const dishQuery = words
+      .split(" ")
+      .map((word) => terms.get(word) ?? word)
+      .join(" ");
+    return {
+      ...fields,
+      action: "search",
+      ...(dishQuery ? { query: dishQuery } : {}),
+    };
+  }
+  if (budget || diet || /\b(show|find|search)\b/.test(text))
     return { ...reference, action: "search" };
   return undefined;
 }

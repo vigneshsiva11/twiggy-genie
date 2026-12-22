@@ -516,3 +516,53 @@ it("reviewed Hindi speech selects the displayed item and negation cannot add", a
   await send("पहला वाला ऐड करो।", voice);
   expect((await cart()).items[0].id).toBe(choices[0].id);
 });
+
+it("fresh Hinglish voice ordinal shows a menu, requires a new add and replays safely", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice", messageId: randomUUID() };
+  const phrase = "pehla wala add karo";
+  const first = await send(phrase, voice);
+  expect(first.last.type).toBe("clarification_required");
+  const choices = z
+    .array(z.object({ id: z.string() }))
+    .min(1)
+    .parse(first.data.choices);
+  expect((await send(phrase, voice)).data.choices).toEqual(first.data.choices);
+  expect((await cart()).items).toEqual([]);
+  await send("pehla wala mat add karo", { source: "voice" });
+  expect((await cart()).items).toEqual([]);
+  await send(phrase, { source: "voice" });
+  const before = await cart();
+  expect(before.items[0]).toMatchObject({ id: choices[0].id, quantity: 1 });
+  const next = await send(phrase, { source: "voice" });
+  expect(next.events).toContainEqual({
+    type: "tool_started",
+    data: { name: "get_menu" },
+  });
+  expect(await cart()).toEqual(before);
+});
+it("English menu followed by a reviewed Hinglish ordinal adds exactly the first result", async () => {
+  const { send, cart } = await chat();
+  const result = await send("Show dosa", { source: "voice" });
+  const choices = z
+    .array(z.object({ id: z.string() }))
+    .min(1)
+    .parse(result.data.choices);
+  await send("pehla wala add karo", { source: "voice" });
+  expect((await cart()).items[0]).toMatchObject({
+    id: choices[0].id,
+    quantity: 1,
+  });
+});
+it.each(["Mujhe dosa ka menu dikhao", "मुझे डोसा का मेन्यू दिखाओ।"])(
+  "voice discovery %s shows actual choices without adding",
+  async (text) => {
+    const { send, cart } = await chat();
+    const result = await send(text, { source: "voice" });
+    expect(result.last.type).toBe("message_completed");
+    expect(
+      z.array(z.object({ id: z.string() })).parse(result.data.choices).length,
+    ).toBeGreaterThan(0);
+    expect((await cart()).items).toEqual([]);
+  },
+);

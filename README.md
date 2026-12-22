@@ -190,3 +190,7 @@ Chat shows each tool by name with Running, Completed or Completion unconfirmed. 
 On HTTPS or localhost, open **Voice**, select English (India) or Hinglish and choose **Start recording**. Allow the microphone only if you want to use speech. Your browser may send audio to its speech service. Avoid private details. Stop speaking or press **Stop**, then review the draft. Check dish, quantity, negation, allergies and budget before sending. Edit mistakes or discard and record again. Choose **Send & listen** in the green Voice draft panel. With speech output off, choose **Send voice draft**. A Hindi recognizer may use Devanagari. Try English (India) for mixed speech if needed.
 
 The reply can play aloud, including up to three choices. Use **Stop playback** or turn off **Read replies aloud** for privacy. If speech is blocked or unavailable, type in the same conversation. After a connection interruption, check the cart and use **Retry same message** instead of recording a second order. Checkout always requires separate typed approval.
+
+### Hinglish voice selection
+
+For a menu, say “Mujhe dosa ka menu dikhao” or “मुझे डोसा का मेन्यू दिखाओ”. After Genie shows numbered options, “pehla wala add karo” adds the first displayed dish. Without an active list, Genie shows eligible options and waits for a new request. Review the new list before choosing. A retry of the original request only replays its response.

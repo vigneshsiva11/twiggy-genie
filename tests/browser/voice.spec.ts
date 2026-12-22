@@ -168,3 +168,27 @@ test("voice review and send are visible together on short and narrow screens", a
       await page.screenshot({ path: ".local/review-" + width + ".png" });
   }
 });
+
+test("Hinglish voice asks for a missing list, then adds only after a fresh request", async ({
+  page,
+}) => {
+  const button = await open(page);
+  await page.getByLabel("Speech language").selectOption("hi-IN");
+  async function ordinal() {
+    await button("Start recording").click();
+    await button("Stop").click();
+    await page.getByLabel("Message Genie").fill("pehla wala add karo");
+    await button("Send & listen").click();
+  }
+  await ordinal();
+  const first = page.locator(".answer .dish strong").first();
+  await expect(first).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("Your cart is empty")).toBeVisible();
+  const name = (await first.innerText()).replace(/^1\.\s*/, "");
+  await expect(page.getByText(/Abhi kuch add nahi hua/)).toBeVisible();
+  await ordinal();
+  await expect(page.locator("aside")).toContainText(name, { timeout: 30000 });
+  await expect(
+    page.getByText("add to cart · Completed", { exact: true }),
+  ).toHaveCount(1);
+});

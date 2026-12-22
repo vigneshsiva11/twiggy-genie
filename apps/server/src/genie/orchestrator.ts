@@ -171,6 +171,43 @@ async function applyReplacement(
   reportCart(ctx, result, true);
 }
 
+// An ordinal is meaningful only against an already displayed list. Never
+// apply the original edit to a new ranking, even if only one dish is eligible.
+async function offerMenu(ctx: Context, cart: Cart) {
+  const { state } = ctx;
+  const restaurantId = cart.items[0]?.restaurant_id;
+  if (restaurantId) {
+    const menu = await ctx.tool("get_menu", {
+      restaurantId,
+      limit: 10,
+      ...(state.budget ? { maxPrice: state.budget } : {}),
+    });
+    state.candidates = z.array(dish).parse(menu.items).slice(0, 10);
+    delete state.focus;
+  } else {
+    await discover({
+      ...ctx,
+      intent: { action: "search", language: state.language },
+    });
+  }
+  const choices = state.candidates;
+  ctx.emit({
+    type: "clarification_required",
+    text: choices.length
+      ? say(
+          ctx,
+          "Nothing added. Here are the current options. Say which one to add.",
+          "Abhi kuch add nahi hua. In options mein se kaunsi dish add karun?",
+        )
+      : say(
+          ctx,
+          "No matching dishes. Try another dish name.",
+          "Koi matching dish nahi mili. Doosri dish ka naam batao.",
+        ),
+    data: { choices },
+  });
+}
+
 async function edit(ctx: Context) {
   const { intent, state } = ctx;
   const cart = cartSchema.parse(await ctx.tool("view_cart", {}));
@@ -181,6 +218,8 @@ async function edit(ctx: Context) {
   )
     return replace(ctx, cart);
   const adding = intent.action === "add";
+  if (adding && intent.ordinal && !state.candidates.length)
+    return offerMenu(ctx, cart);
   if (adding && intent.query && !intent.dishId && !intent.ordinal)
     await discover(ctx);
   const choices = adding ? state.candidates : cart.items;

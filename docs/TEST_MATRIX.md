@@ -108,3 +108,9 @@ Speech engines can return Devanagari or Latin tokens. The parser previously reta
 
 
 The first microphone trial reached draft state but the user could not see the controls. The previous footer scrolled internally and the test browser used a fixed viewport. The revised layout replaces recording options with a dedicated editable review panel. Chrome checks full visibility of the transcript, discard and Send & listen at 1280×600, 820×560, 390×670, 360×560 and 667×375. Eight browser journeys passed with simulated recognition. A draft alone does not establish live ordering or playback.
+
+### Hinglish ordinal and menu recovery
+
+The desktop tester heard both replies and confirmed English discovery. The Hinglish request returned a generic clarification. Before the fix, hosted transcript replay reproduced that behavior with no active options. After English discovery, the same phrase selected the first result. The original session state was unavailable for retrospective inspection.
+
+The local PostgreSQL suite covers voice-tagged English discovery followed by Hinglish selection, menu discovery in two scripts, a missing list, message replay, negation and a new menu scoped to the cart restaurant. The browser test uses a simulated speech boundary with real SSE and PostgreSQL. It checks the empty cart before the second reviewed request and exactly one completed addition afterward. Local checks passed with 56 unit, 101 integration, 18 security, 8 web and 9 separate Chrome journeys. Live audio still requires a post-deployment retest.
