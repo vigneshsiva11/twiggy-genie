@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Milestone 4A adds a responsive React ordering client. The competition demo is live. Voice and official evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
+India AI Open Round 2 commerce foundation. Milestone 1 implements authenticated catalog search, profile and address management, deterministic restrictions and versioned carts. Milestone 2 adds authenticated Streamable HTTP MCP, confirmation, simulated placement, tracking and cancellation. Milestone 3 adds persistent English and Hinglish chat, streaming and optional Gemini interpretation. Milestone 4A adds a responsive React ordering client. The competition demo is live. Browser voice input is experimental. Live audio verification and official evaluations remain pending. See the [code walkthrough](docs/CODE_WALKTHROUGH.md).
 
 ## Hosted competition demo
 
@@ -184,3 +184,9 @@ Run `pnpm build` and `pnpm start` after database setup, then open the server roo
 Register with a test email and a password of at least 12 characters. Set dietary preferences and a default delivery address in Profile. Use Explore or type “Dosa dikhao” in Chat. The cart uses current server prices. Preview and type each displayed approval yourself. Orders are simulated. Open the cart to track or cancel before preparation. Sign out to clear this tab's session. Avoid shared devices and never put credentials into chat.
 
 Chat shows each tool by name with Running, Completed or Completion unconfirmed. Check the refreshed cart for the committed quantities and total before retrying a turn.
+
+### Voice ordering in Chat
+
+On HTTPS or localhost, open **Voice**, select English (India) or Hinglish and choose **Start recording**. Allow the microphone only if you want to use speech. Your browser may send audio to its speech service. Avoid private details. Stop speaking or press **Stop**, then review the draft. Check dish, quantity, negation, allergies and budget before sending. Edit mistakes or discard and record again. A Hindi recognizer may use Devanagari. Try English (India) for mixed speech if needed.
+
+The reply can play aloud, including up to three choices. Use **Stop playback** or turn off **Read replies aloud** for privacy. If speech is blocked or unavailable, type in the same conversation. After a connection interruption, check the cart and use **Retry same message** instead of recording a second order. Checkout always requires separate typed approval.

@@ -1,0 +1,140 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+async function open(page: Page, supported = true) {
+  await page.addInitScript((available) => {
+    // Only the speech boundary is synthetic. Auth, SSE, MCP and the database are real.
+    class Recognition {
+      lang = "";
+      onstart!: () => void;
+      onresult!: (e: unknown) => void;
+      onerror!: (e: unknown) => void;
+      start() {
+        document.body.dataset.language = this.lang;
+        this.onstart();
+        const error = document.body.dataset.failure;
+        if (error) this.onerror({ error });
+      }
+      stop() {
+        const results = [[{ transcript: "add D0002" }]];
+        this.onresult({ results });
+        this.onresult({ results });
+      }
+      abort() {}
+    }
+    for (const key of ["SpeechRecognition", "webkitSpeechRecognition"])
+      Object.defineProperty(window, key, {
+        value: available ? Recognition : undefined,
+      });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        speak: (u: SpeechSynthesisUtterance) => {
+          document.body.dataset.spoken = u.text;
+        },
+        cancel: () => {
+          delete document.body.dataset.spoken;
+        },
+      },
+    });
+  }, supported);
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("New here? Create an account").click();
+  await page.getByLabel("Email").fill(randomUUID() + "@example.test");
+  await page.getByLabel("Password").fill(randomUUID());
+  await button("Create account").click();
+  await button("Voice").click();
+  return button;
+}
+
+test("unsupported speech leaves typing available", async ({ page }) => {
+  const button = await open(page, false);
+  await expect(
+    page.getByText(/Speech recognition is unavailable/),
+  ).toBeVisible();
+  await page.getByLabel("Message Genie").fill("View cart");
+  await expect(button("Send message")).toBeEnabled();
+});
+test("denial and offline recognition never send requests", async ({ page }) => {
+  const button = await open(page);
+  for (const [error, notice] of [
+    ["not-allowed", "Microphone blocked"],
+    ["network", "Speech service offline"],
+    ["no-speech", "Speech unclear"],
+  ]) {
+    await page.evaluate((e) => {
+      document.body.dataset.failure = e;
+    }, error);
+    await button("Start recording").click();
+    await expect(page.getByText(new RegExp(notice))).toBeVisible();
+    await expect(button("Send message")).toBeDisabled();
+  }
+});
+test("review, correct and replay a lost voice turn without adding twice", async ({
+  page,
+}) => {
+  const button = await open(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST")
+      sent.push(r.postData()!);
+  });
+  await page.getByLabel("Speech language").selectOption("hi-IN");
+  await button("Start recording").click();
+  await expect(page.locator("body")).toHaveAttribute("data-language", "hi-IN");
+  await button("Stop").click();
+  const input = page.getByLabel("Message Genie");
+  await expect(input).toHaveValue("add D0002");
+  expect(sent).toHaveLength(0);
+  await input.fill("add D0001");
+  await page.route(
+    "**/messages",
+    async (route) => {
+      const res = await route.fetch();
+      expect(res.ok()).toBe(true);
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await button("Send message").click();
+  await button("Retry same message").click();
+  await expect(
+    page.getByText("Cart total ₹343", { exact: true }),
+  ).toBeVisible();
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toBe(sent[1]);
+  expect(JSON.parse(sent[0])).toMatchObject({
+    source: "voice",
+    text: "add D0001",
+  });
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", /.+/);
+  await button("Stop playback").click();
+  await expect(page.locator("body")).not.toHaveAttribute("data-spoken", /.+/);
+  await input.fill("View cart");
+  await button("Send message").click();
+  await expect(page.getByText("Cart total ₹343", { exact: true })).toHaveCount(
+    2,
+  );
+  expect(JSON.parse(sent[2]).source).toBe("typed");
+});
+
+test("mobile recording can be discarded before submission", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const button = await open(page);
+  await button("Start recording").click();
+  await expect(page.locator("body")).toHaveAttribute("data-language", "en-IN");
+  await button("Discard").click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue("");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await button("Start recording").click();
+  await button("Stop").click();
+  await button("Discard draft").click();
+  await expect(button("Send message")).toBeDisabled();
+});

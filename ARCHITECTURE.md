@@ -56,7 +56,7 @@ The deterministic parser handles explicit commands, exclusions, budgets, quantit
 
 The conversation repository reserves each message UUID and payload fingerprint under a row lock. It releases the lock before any network call. Progress streams immediately, while terminal events and updated context are committed before delivery. Repeating a completed message replays stored events. A crashed reservation never reexecutes automatically. After two minutes a different message can resume the conversation. Inspect authoritative cart and order state first. Genie cart writes, placement and cancellation commit a replay receipt and conversation context in the commerce transaction. A delayed writer without the matching reservation rolls back. The server records response events, latency, tool counts and reported token usage. Limit retention before public deployment.
 
-Only the typed handler can advance a pending chat preview. It compares the raw user response and confirmation reference, then uses the existing checkout service for revalidation, approval and idempotent placement. A source label is a client assertion. A trusted future voice interface must mark transcripts as voice and require a separate confirmation action. No audio pipeline is implemented.
+Only the typed handler can advance a pending chat preview. It compares the raw user response and confirmation reference, then uses the existing checkout service for revalidation, approval and idempotent placement. A source label is a client assertion. The React voice interface marks even corrected transcripts as voice and keeps the approval field separate.
 
 ## Web boundary
 
@@ -68,3 +68,9 @@ A message UUID is persisted before sending. After interruption the client offers
 
 
 Tool progress comes from SSE tool_started and tool_completed events. Completion describes one MCP call. The terminal message and authenticated state refresh determine the turn outcome. A missing completion never implies success. See the [architecture audit](docs/TEST_MATRIX.md#architecture-audit-before-voice).
+
+### Browser speech boundary
+
+apps/web/src/voice.tsx uses browser speech recognition with en-IN or hi-IN and speech synthesis. The recorder accepts a single result per session. Discard, timeout and navigation invalidate callbacks. A result only fills a draft. main.tsx sends a reviewed draft through the same authenticated SSE request with source voice and no confirmation ID. The existing retry retains its message UUID. A new recording after submission is a new user intent. Recognition never retries automatically.
+
+The server continues to apply policy, ownership and confirmation checks. apps/server/src/genie/confirmation.ts rejects voice approval even with the matching ID. The browser speaks the reply after a terminal event and uses a generic prompt for previews. The application sends no audio files to Express. Ordinary submitted message text still follows chat persistence rules.

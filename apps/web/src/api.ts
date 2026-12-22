@@ -53,7 +53,7 @@ export type Conversation = {
 export type Turn = {
   messageId: string;
   text: string;
-  source: "typed";
+  source: "typed" | "voice";
   confirmationId?: string;
 };
 export type Packet = {

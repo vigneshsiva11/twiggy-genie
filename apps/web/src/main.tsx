@@ -30,6 +30,7 @@ import type {
   Dish,
 } from "./api";
 import { Settings } from "./settings";
+import { useVoice } from "./voice";
 import "./style.css";
 
 const key = "twiggy.session";
@@ -201,6 +202,7 @@ function Workspace({
     [notice, tell] = useState(""),
     [input, type] = useState(""),
     [tools, trace] = useState<string[]>([]);
+  const voice = useVoice(tab === "Chat" && !panel, type);
   const [results, show] = useState<Restaurant[]>();
   const bottom = useRef<HTMLDivElement>(null),
     live = useRef(true),
@@ -284,17 +286,23 @@ function Workspace({
       tell("Saved. Request a new preview if you edited an order detail.");
     });
   }
-  function send(text: string, confirmationId?: string, replay?: Turn) {
+  function send(
+    text: string,
+    confirmationId?: string,
+    replay?: Turn,
+    source: Turn["source"] = "typed",
+  ) {
     if (!text.trim() || (!replay && retry)) return;
     void run(async () => {
       open(false);
       go("Chat");
+      voice.clear();
       type("");
       trace([]);
       const turn: Turn = replay ?? {
         messageId: crypto.randomUUID(),
         text: text.trim(),
-        source: "typed",
+        source,
         confirmationId,
       };
       const previous = lines.filter((l) => l.id !== turn.messageId).slice(-39);
@@ -335,6 +343,17 @@ function Workspace({
             ? "Review your order below."
             : friendly(event);
         line.choices = event.data?.choices;
+        if (live.current && turn.source === "voice") {
+          const options = line.choices
+            ?.slice(0, 3)
+            .map((d) => d.name + " for " + d.price + " rupees")
+            .join(". ");
+          voice.speak(
+            event.type === "confirmation_required"
+              ? "Review the order on screen. Type the approval to continue."
+              : [line.reply, options].filter(Boolean).join(". "),
+          );
+        }
         persist({
           ...session,
           lines: [...previous, { ...line }],
@@ -746,28 +765,38 @@ function Workspace({
           </div>
         </div>
         {tab === "Chat" && (
-          <form
-            className="composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(input);
-            }}
-          >
-            <input
-              aria-label="Message Genie"
-              maxLength={600}
-              placeholder="Ask Genie about food…"
-              value={input}
-              onChange={(e) => type(e.target.value)}
-            />
-            <button
-              className="primary"
-              aria-label="Send message"
-              disabled={!input.trim() || blocked}
+          <div className="chat-input">
+            {voice.controls(busy, !!input.trim() || !!retry)}
+            <form
+              className="composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!voice.recording && !blocked)
+                  send(
+                    input,
+                    undefined,
+                    undefined,
+                    voice.draft ? "voice" : "typed",
+                  );
+              }}
             >
-              <ArrowUp />
-            </button>
-          </form>
+              <input
+                disabled={voice.recording}
+                aria-label="Message Genie"
+                maxLength={600}
+                placeholder="Ask Genie about food…"
+                value={input}
+                onChange={(e) => type(e.target.value)}
+              />
+              <button
+                className="primary"
+                aria-label="Send message"
+                disabled={!input.trim() || blocked || voice.recording}
+              >
+                <ArrowUp />
+              </button>
+            </form>
+          </div>
         )}
       </section>
       <aside>{basket}</aside>
