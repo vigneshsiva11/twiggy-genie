@@ -765,7 +765,7 @@ function Workspace({
           </div>
         </div>
         {tab === "Chat" && (
-          <div className="chat-input">
+          <div className={voice.draft ? "chat-input reviewing" : "chat-input"}>
             {voice.controls(busy, !!input.trim() || !!retry)}
             <form
               className="composer"
@@ -780,20 +780,38 @@ function Workspace({
                   );
               }}
             >
-              <input
-                disabled={voice.recording}
-                aria-label="Message Genie"
-                maxLength={600}
-                placeholder="Ask Genie about food…"
-                value={input}
-                onChange={(e) => type(e.target.value)}
-              />
+              {voice.draft ? (
+                <label className="transcript">
+                  Review and edit before sending
+                  <textarea
+                    aria-label="Message Genie"
+                    rows={2}
+                    maxLength={600}
+                    value={input}
+                    onChange={(e) => type(e.target.value)}
+                  />
+                </label>
+              ) : (
+                <input
+                  disabled={voice.recording}
+                  aria-label="Message Genie"
+                  maxLength={600}
+                  placeholder="Ask Genie about food…"
+                  value={input}
+                  onChange={(e) => type(e.target.value)}
+                />
+              )}
               <button
                 className="primary"
-                aria-label="Send message"
+                aria-label={voice.draft ? undefined : "Send message"}
                 disabled={!input.trim() || blocked || voice.recording}
               >
-                <ArrowUp />
+                <ArrowUp size={18} />{" "}
+                {voice.draft
+                  ? voice.spoken
+                    ? "Send & listen"
+                    : "Send voice draft"
+                  : "Send"}
               </button>
             </form>
           </div>

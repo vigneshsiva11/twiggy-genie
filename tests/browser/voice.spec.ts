@@ -97,7 +97,7 @@ test("review, correct and replay a lost voice turn without adding twice", async 
     },
     { times: 1 },
   );
-  await button("Send message").click();
+  await button("Send & listen").click();
   await button("Retry same message").click();
   await expect(
     page.getByText("Cart total ₹343", { exact: true }),
@@ -137,4 +137,34 @@ test("mobile recording can be discarded before submission", async ({
   await button("Stop").click();
   await button("Discard draft").click();
   await expect(button("Send message")).toBeDisabled();
+});
+
+test("voice review and send are visible together on short and narrow screens", async ({
+  page,
+}) => {
+  const button = await open(page);
+  await button("Start recording").click();
+  await button("Stop").click();
+  for (const [width, height] of [
+    [1280, 600],
+    [820, 560],
+    [390, 670],
+    [360, 560],
+    [667, 375],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const draft = page.getByLabel("Message Genie");
+    await expect(draft).toHaveValue("add D0002");
+    await expect(draft).toBeInViewport({ ratio: 1 });
+    await expect(button("Send & listen")).toContainText("Send & listen");
+    await expect(button("Send & listen")).toBeInViewport({ ratio: 1 });
+    await expect(button("Discard draft")).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if ([390, 1280].includes(width))
+      await page.screenshot({ path: ".local/review-" + width + ".png" });
+  }
 });

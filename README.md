@@ -187,6 +187,6 @@ Chat shows each tool by name with Running, Completed or Completion unconfirmed. 
 
 ### Voice ordering in Chat
 
-On HTTPS or localhost, open **Voice**, select English (India) or Hinglish and choose **Start recording**. Allow the microphone only if you want to use speech. Your browser may send audio to its speech service. Avoid private details. Stop speaking or press **Stop**, then review the draft. Check dish, quantity, negation, allergies and budget before sending. Edit mistakes or discard and record again. A Hindi recognizer may use Devanagari. Try English (India) for mixed speech if needed.
+On HTTPS or localhost, open **Voice**, select English (India) or Hinglish and choose **Start recording**. Allow the microphone only if you want to use speech. Your browser may send audio to its speech service. Avoid private details. Stop speaking or press **Stop**, then review the draft. Check dish, quantity, negation, allergies and budget before sending. Edit mistakes or discard and record again. Choose **Send & listen** in the green Voice draft panel. With speech output off, choose **Send voice draft**. A Hindi recognizer may use Devanagari. Try English (India) for mixed speech if needed.
 
 The reply can play aloud, including up to three choices. Use **Stop playback** or turn off **Read replies aloud** for privacy. If speech is blocked or unavailable, type in the same conversation. After a connection interruption, check the cart and use **Retry same message** instead of recording a second order. Checkout always requires separate typed approval.

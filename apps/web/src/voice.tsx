@@ -162,6 +162,21 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     return () => clearTimeout(timeout);
   }, [recording]);
   function controls(blocked: boolean, occupied: boolean) {
+    if (draft)
+      return (
+        <div className="voice review-bar">
+          <strong role="status">Voice draft</strong>
+          <button
+            type="button"
+            onClick={() => {
+              clear();
+              setText("");
+            }}
+          >
+            Discard draft
+          </button>
+        </div>
+      );
     return (
       <div className="voice">
         <button
@@ -211,7 +226,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
               ) : (
                 <button
                   type="button"
-                  disabled={blocked || draft || occupied}
+                  disabled={blocked || occupied}
                   onClick={listen}
                 >
                   Start recording
@@ -245,27 +260,10 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
           </button>
         )}
         <small role="status">
-          {phase ||
-            notice ||
-            (draft
-              ? "Voice draft · Edit before sending"
-              : blocked && enabled
-                ? "Waiting for Genie…"
-                : "")}
+          {phase || notice || (blocked && enabled ? "Waiting for Genie…" : "")}
         </small>
-        {draft && (
-          <button
-            type="button"
-            onClick={() => {
-              clear();
-              setText("");
-            }}
-          >
-            Discard draft
-          </button>
-        )}
       </div>
     );
   }
-  return { draft, recording, controls, speak, clear };
+  return { draft, recording, controls, speak, spoken, clear };
 }

@@ -105,3 +105,6 @@ Real microphone and audible playback are separate manual checks. For each locale
 ### Mixed-script selection follow-up
 
 Speech engines can return Devanagari or Latin tokens. The parser previously retained "wala" after consuming an ordinal, so an otherwise valid selection asked for clarification. apps/server/src/genie/language.ts normalizes a small selection vocabulary and consumes that suffix only beside an ordinal. Negation, alternatives and leftover qualifiers remain fail-closed for those selections. Seven parser regressions and one PostgreSQL conversation test bring the local totals to 56 unit, 97 integration, 18 security and 8 web. The browser speech mocks are separate from microphone testing.
+
+
+The first microphone trial reached draft state but the user could not see the controls. The previous footer scrolled internally and the test browser used a fixed viewport. The revised layout replaces recording options with a dedicated editable review panel. Chrome checks full visibility of the transcript, discard and Send & listen at 1280×600, 820×560, 390×670, 360×560 and 667×375. Eight browser journeys passed with simulated recognition. A draft alone does not establish live ordering or playback.
