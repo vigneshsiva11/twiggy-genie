@@ -319,12 +319,16 @@ function Workspace({
         const event: Packet = await stream(
           response.body,
           turn.messageId,
-          (name) => {
-            if (!line.tools.includes(name)) {
-              line.tools.push(name);
-              trace([...line.tools]);
-            }
+          (name, completed) => {
+            const running = name + " · Running";
+            const index = line.tools.indexOf(running);
+            if (!completed) line.tools.push(running);
+            else if (index >= 0) line.tools[index] = name + " · Completed";
+            trace([...line.tools]);
           },
+        );
+        line.tools = line.tools.map((tool) =>
+          tool.replace(/ · Running$/, " · Completion unconfirmed"),
         );
         line.reply =
           event.type === "confirmation_required"
@@ -658,7 +662,11 @@ function Workspace({
                     <div className="mine">{l.text}</div>
                     {l.reply && l.tools.length > 0 && (
                       <small>
-                        {l.tools.map((x) => x.replaceAll("_", " ")).join(" · ")}
+                        {l.tools.map((x, i) => (
+                          <span key={i} style={{ display: "block" }}>
+                            {x.replaceAll("_", " ")}
+                          </span>
+                        ))}
                       </small>
                     )}
                     {l.reply && (

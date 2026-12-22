@@ -182,3 +182,5 @@ For an opt-in live check, use a disposable seeded development database with eval
 Run `pnpm build` and `pnpm start` after database setup, then open the server root. For hot reload run `pnpm dev` and `pnpm web:dev` in separate terminals. See [web setup and browser tests](apps/web/README.md) and [Render, Neon and Vercel deployment](docs/DEPLOYMENT.md).
 
 Register with a test email and a password of at least 12 characters. Set dietary preferences and a default delivery address in Profile. Use Explore or type “Dosa dikhao” in Chat. The cart uses current server prices. Preview and type each displayed approval yourself. Orders are simulated. Open the cart to track or cancel before preparation. Sign out to clear this tab's session. Avoid shared devices and never put credentials into chat.
+
+Chat shows each tool by name with Running, Completed or Completion unconfirmed. Check the refreshed cart for the committed quantities and total before retrying a turn.

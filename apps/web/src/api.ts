@@ -118,7 +118,7 @@ export async function api<T>(...args: Parameters<typeof request>): Promise<T> {
 export async function stream(
   body: ReadableStream<Uint8Array>,
   id: string,
-  progress: (name: string) => void,
+  progress: (name: string, completed: boolean) => void,
 ) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -147,8 +147,11 @@ export async function stream(
           continue;
         }
         if (!started) throw Error("Missing stream start");
-        if (event.type === "tool_started" && event.data?.name)
-          progress(event.data.name);
+        if (
+          (event.type === "tool_started" || event.type === "tool_completed") &&
+          event.data?.name
+        )
+          progress(event.data.name, event.type === "tool_completed");
         if (
           [
             "error",

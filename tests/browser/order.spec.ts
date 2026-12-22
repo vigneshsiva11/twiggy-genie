@@ -44,7 +44,7 @@ for (const mobile of [false, true])
     await page.getByLabel("Message Genie").fill("Dosa dikhao");
     await button("Send message").click();
     await expect(
-      page.getByText("search restaurants", { exact: true }),
+      page.getByText("search restaurants · Completed", { exact: true }),
     ).toBeVisible();
     await expect(button("Add Dosa fixture 1")).toBeEnabled();
     await page.reload();

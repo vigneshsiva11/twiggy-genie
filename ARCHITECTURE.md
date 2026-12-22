@@ -65,3 +65,6 @@ React and Vite render a static UI. Requests go to the same origin by default or 
 The client keeps its bearer, active conversation ID, up to 40 displayed turns and any outstanding retry payload in sessionStorage. This supports same-tab refresh. JavaScript running on the origin can read that storage. Logout clears the tab without revoking an already issued JWT. There is no cross-device chat history. React renders untrusted text as text. Tool events indicate progress only. No browser code has database or provider credentials.
 
 A message UUID is persisted before sending. After interruption the client offers a manual identical replay. HTTP cart writes include the last version and refresh authoritative state on completion or failure. A dedicated typed approval form uses the current server-issued confirmation and exact user input. Editing a cart can invalidate an earlier preview even if totals match. The server rechecks the fingerprint.
+
+
+Tool progress comes from SSE tool_started and tool_completed events. Completion describes one MCP call. The terminal message and authenticated state refresh determine the turn outcome. A missing completion never implies success. See the [architecture audit](docs/TEST_MATRIX.md#architecture-audit-before-voice).
