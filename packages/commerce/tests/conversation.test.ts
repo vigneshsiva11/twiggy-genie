@@ -70,6 +70,18 @@ it.each([
   ],
   ["Show non-vegetarian options", { action: "search", diet: "nonveg" }],
   ["eggetarian options please", { action: "search", diet: "eggetarian" }],
+  [
+    "Show vegetarian options rated at least four",
+    { action: "search", diet: "veg", filters: { minRestaurantRating: 4 } },
+  ],
+  [
+    "Show restaurants rated three stars",
+    { action: "search", filters: { minRestaurantRating: 3 } },
+  ],
+  ["Show options rated four point five", { action: "clarify" }],
+  ["Make it you instead", { action: "clarify" }],
+  ["Add the first one add the first one", { action: "clarify" }],
+  ["Do not add the first one", { action: "clarify", operation: "negative" }],
   ["show spicy food under 2.50 rupees", { action: "clarify" }],
 ] as const)("interprets reviewed text %s", (text, expected) => {
   const parsed = intentSchema.parse(parseMessage(text));

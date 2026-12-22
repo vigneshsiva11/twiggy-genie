@@ -165,11 +165,16 @@ export function conversational(
     q = q.replace(eta[0], " ");
   }
   const rating = q.match(
-    /\b(?:restaurant[s]? )?(?:rated|rating)(?: at least| above| of)? (\d(?:\.\d+)?)(?:\+| stars?)?/,
+    /\b(?:restaurants? )?(?:rated|rating)(?: at least| above| of)? (\d(?:\.\d+)?|one|two|three|four|five)\b(?:\+| stars?)?/,
   );
   if (rating) {
-    filters.minRestaurantRating = Number(rating[1]);
-    if (filters.minRestaurantRating > 5) return clarify;
+    filters.minRestaurantRating = count(rating[1]);
+    if (
+      filters.minRestaurantRating <= 0 ||
+      filters.minRestaurantRating > 5 ||
+      /\b(?:point|half)\b/.test(q)
+    )
+      return clarify;
     q = q.replace(rating[0], " ");
   }
   const price = q.match(

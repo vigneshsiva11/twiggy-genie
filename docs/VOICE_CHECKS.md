@@ -38,3 +38,24 @@ Two earlier browser network events occurred before submission. [The error code](
 | [Transformers.js](https://huggingface.co/docs/transformers.js/en/index) | Local processing after model download, device dependent | Memory and startup cost on mobile, requires separate benchmarks |
 
 Only browser recognition, optional local packs and typing are enabled. No additional paid service or audio upload endpoint. Alternative latency has not been benchmarked.
+
+## Follow-up audio audit
+
+The hosted human check on 982086b produced ten choices, then one item, then quantity two. The participant confirmed hearing all three replies. This demonstrates three reviewed submissions. Draft retries and corrections were not measured, so raw human recognition accuracy is unknown. A separate hosted Chrome run at 390 × 844 with injected transcripts also verified decrement and undo. Physical mobile remains open.
+
+A subsequent local Chrome run used Windows synthetic speech through a real browser recognition track. It used English system voices, including Romanized input for Hindi. These are poor proxies for Hindi speakers. No human recordings were supplied. The test stops a case at the first mismatch. Of 66 prepared steps only 40 were attempted.
+
+| Group | Exact normalized drafts and expected database outcome | No transcript | Different draft |
+| --- | ---: | ---: | ---: |
+| English | 2/10 | 1 | 7 |
+| Hinglish | 0/10 | 3 | 7 |
+| Multi-turn | 0/10 | 10 | 0 |
+| Safety | 2/10 | 5 | 3 |
+
+Four of 40 initial drafts matched exactly after normalization. All four passed the operation and state checks. E03 and E04 invoked search_restaurants with playback start observed. S07 and S08 clarified without tools and playback ended. Elapsed times including the playback wait were 18.4, 19.2, 9.2 and 7.4 seconds respectively. No cart change or order was expected or observed for those four. No multi-turn edit reached Genie in this run. The other 36 were stopped by the lab before submission. The application requires the human to review the draft and cannot automatically compare it with a known answer.
+
+Some differences preserved meaning, including currency formatting and “four” for “4”. Others changed words or dropped a clause. A parser check exposed a clarification for spoken integer ratings. The parser now accepts one through five in rating context and asks for clarification on unsupported spoken fractions. The strict audio comparison remains unchanged.
+
+Eight separate recognition-only probes used slow, fast, noisy, repeated, quantity, negation, dish and Hinglish clips. Only negation matched exactly. Fast speech timed out. The other six differed, including a misheard quantity. Four additional probes delaying audio until after recognition started still produced one empty and three different transcripts. No commerce requests were sent by these probes. This does not establish a cause for earlier network events.
+
+Human audio acceptance remains open. The 10% synthetic exact-match and scenario pass rate cannot estimate accuracy for human speakers. The four accepted drafts are too few to certify the 95% targets. Repeat with consented human speech across the full matrix, with original drafts, corrections, timing and playback logged separately. Keep checkout behind trusted approval.

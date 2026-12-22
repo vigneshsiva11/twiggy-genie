@@ -124,3 +124,5 @@ The earlier price parser left a trailing currency word in "under 500 rupees" and
 ### Voice reliability
 
 See [voice checks](VOICE_CHECKS.md) for the 40-case matrix, separate audio evidence, commands and acceptance criteria. Local verification passed 95 unit, 107 integration, 18 security and 8 web tests plus 11 Chrome journeys. Transcript simulation passed 40/40 and three reruns. One synthetic speech mismatch stopped before submission. Physical-device reliability remains open.
+
+After the spoken rating fix, typecheck, lint, build, 101 unit, 107 integration, 18 security, 8 web and 11 Chrome tests passed. Transcript reruns E06, M02 and S03 passed. The separate [synthetic audio audit](VOICE_CHECKS.md#follow-up-audio-audit) had 4 passes and 36 failures. Human voice certification remains open.
