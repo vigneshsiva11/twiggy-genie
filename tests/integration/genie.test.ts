@@ -503,3 +503,16 @@ it("recovers a transient 503 before one authorized search", async () => {
   ]);
   expect(result.last.type).toBe("message_completed");
 });
+
+it("reviewed Hindi speech selects the displayed item and negation cannot add", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  const result = await send("Dosa dikhao", voice);
+  const choices = z
+    .array(z.object({ id: z.string() }))
+    .parse(result.data.choices);
+  await send("पहला वाला मत ऐड करो", voice);
+  expect((await cart()).items).toEqual([]);
+  await send("पहला वाला ऐड करो।", voice);
+  expect((await cart()).items[0].id).toBe(choices[0].id);
+});

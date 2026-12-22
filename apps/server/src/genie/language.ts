@@ -49,13 +49,38 @@ function restrictions(text: string): Intent["allergens"] {
   return parsed.success ? parsed.data : undefined;
 }
 
+// Hindi speech engines can return a mixture of scripts. Preserve unknown
+// words so a qualifier cannot silently disappear from a cart command.
+const speechWords = new Map(
+  Object.entries({
+    पहला: "pehla",
+    पहले: "pehla",
+    दूसरा: "doosra",
+    तीसरा: "teesra",
+    वाला: "wala",
+    ऐड: "add",
+    एड: "add",
+    करो: "karo",
+    डालो: "daalo",
+    मत: "mat",
+    नहीं: "nahi",
+    नही: "nahi",
+    और: "aur",
+    या: "ya",
+  }),
+);
+
 export function parseMessage(input: string): Intent | undefined {
   let text = input
     .normalize("NFKC")
     .toLowerCase()
     .trim()
-    .replace(/[.!?]+$/, "")
+    .replace(/[.!?।]+$/, "")
+    .split(/\s+/)
+    .map((word) => speechWords.get(word) ?? word)
+    .join(" ")
     .replace(/\s+/g, " ");
+  const normalized = text;
   const language: Intent["language"] = hinglish.test(text) ? "hi" : "en";
   const clarify: Intent = { action: "clarify", language };
   if (/^[1-9]\d?$/.test(text)) return { ...clarify, ordinal: Number(text) };
@@ -128,7 +153,11 @@ export function parseMessage(input: string): Intent | undefined {
       return { ...fields, action: "replace", dishId: ids[0], query: ids[1] };
     return clarify;
   }
-  if (ordinal) text = text.replace(refs[0]!, " ").replace(/\bone\b/, " ");
+  if (ordinal)
+    text = text.replace(
+      /\b(first|second|third|pehla|doosra|teesra)\b(?: (?:one|wala)\b)?/,
+      " ",
+    );
   const amounts = text.match(quantities) ?? [];
   if (amounts.length > 1 || (amounts.length && remove)) return clarify;
   const quantity = numbers.get(amounts[0] ?? "") ?? Number(amounts[0]);
@@ -159,10 +188,7 @@ export function parseMessage(input: string): Intent | undefined {
     // Only an explicit selection may resolve a pending edit.
     if (
       !/^(?:the )?(?:d\d{4}|first|second|third|pehla|doosra|teesra)(?: one| wala)?$/.test(
-        input
-          .trim()
-          .toLowerCase()
-          .replace(/[.!?]+$/, ""),
+        normalized,
       )
     )
       return clarify;

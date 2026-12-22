@@ -56,3 +56,23 @@ it.each([
 );
 it("leaves unknown positive language for the provider", () =>
   expect(parseMessage("Craving hot soup")).toBeUndefined());
+
+it.each(["pehla wala add karo", "पहला वाला ऐड करो।", "पहला wala add करो"])(
+  "resolves mixed-script selection %s",
+  (text) => {
+    expect(parseMessage(text)).toMatchObject({
+      action: "add",
+      ordinal: 1,
+      quantity: 1,
+      language: "hi",
+    });
+  },
+);
+it.each([
+  "दूसरा वाला मत ऐड करो",
+  "teesra wala add nahi karo",
+  "पहला वाला या दूसरा वाला ऐड करो",
+  "pehla wala mystery add karo",
+])("refuses ambiguous selection %s", (text) =>
+  expect(parseMessage(text)?.action).toBe("clarify"),
+);
