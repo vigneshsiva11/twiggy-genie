@@ -5,6 +5,7 @@ if (
 )
   throw Error("VITE_API_ORIGIN must be a bare HTTPS origin");
 export type Dish = {
+  restaurant_name?: string;
   id: string;
   name: string;
   price: number;
@@ -49,7 +50,13 @@ export type Pending = {
   step: number;
 };
 export type Conversation = {
-  state: { pending?: Pending; orderId?: string; budget?: number };
+  state: {
+    pending?: Pending;
+    orderId?: string;
+    budget?: number;
+    awaitingAdd?: number;
+    candidates?: { id: string }[];
+  };
   busy: boolean;
 };
 export type Turn = {

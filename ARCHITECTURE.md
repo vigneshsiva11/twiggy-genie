@@ -84,3 +84,11 @@ Recognition, interpretation and commerce have independent failure paths. A recog
 The server distinguishes minutes from rupees, keeps exclusions in the authenticated session and applies search filters before pagination. ETA uses preparation time plus distance divided by 24 km/h, rounded up to whole travel minutes. The default saved coordinates are used when available, otherwise the restaurant city centre is an approximation. Delivery-time and explicit city searches filter against the saved city when present. General catalog browsing can span cities. ETA is an estimate. Spicy means level 3 or higher and mild means level 0 or 1. These are application conventions.
 
 Cart undo covers the most recent simple Genie addition, quantity change or removal. The server checks both active cart ID and version before applying the inverse through the same policy checks. A stale undo asks for clarification. Replacement, checkout and cancellation have no automatic inverse. Speech and model output cannot satisfy a pending typed approval.
+
+## Landing, chat and evaluation
+
+The public page passes a selected example into React state. Authentication creates a conversation and opens the composer with an editable draft. Sending remains a separate action. Sign-out clears the draft. The composer follows the visual viewport. A native modal cart replaces the desktop panel at narrow widths.
+
+The local interpreter handles meal terms, exclusion clauses, delivery constraints and group quantities. A group request lists real dishes and records the requested quantity for a single follow-up selection. An explicit choice goes through the versioned cart service. A model cannot initiate the pending edit. Suggestions display the restaurant name returned by the tool. Descriptions remain outside the model context.
+
+The private evaluation enters through authenticated Express routes using Supertest. Genie calls the SDK commerce adapter. The runner compares the streamed result against the original expectations and reads the cart, order count and message metrics from isolated PostgreSQL. It has no placement permission or production route. See evaluation/official.spec.mjs and the README for scoring boundaries.

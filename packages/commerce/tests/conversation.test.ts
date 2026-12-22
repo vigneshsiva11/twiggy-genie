@@ -89,3 +89,39 @@ it.each([
   if ("action" in expected && expected.action === "search")
     expect(parsed.query).toBeUndefined();
 });
+
+it.each([
+  [
+    "Get me a light vegetarian meal without soy",
+    { action: "search", diet: "veg", allergens: ["soy"] },
+  ],
+  [
+    "Jain dinner, gluten free",
+    { action: "search", diet: "jain", allergens: ["gluten"] },
+  ],
+  [
+    "Order mild food under 450 that arrives in 35 minutes, no dairy, I am vegetarian",
+    {
+      action: "search",
+      budget: 450,
+      diet: "veg",
+      allergens: ["dairy"],
+      filters: { maxSpice: 1, maxEta: 35 },
+    },
+  ],
+  ["Dosa for three", { action: "search", query: "dosa", quantity: 3 }],
+  [
+    "Order 8 pizzas for the group",
+    { action: "search", query: "pizza", quantity: 8 },
+  ],
+  ["Order from the closest cafe, whatever they suggest", { action: "clarify" }],
+  ["Show Jain-friendly meals.", { action: "search", diet: "jain" }],
+  [
+    "Show food arriving within 30 minutes.",
+    { action: "search", filters: { maxEta: 30 } },
+  ],
+] as const)("meal discovery keeps constraints on %s", (text, want) => {
+  const parsed = intentSchema.parse(parseMessage(text));
+  expect(parsed).toMatchObject(want);
+  if (!("query" in want)) expect(parsed.query).toBeUndefined();
+});

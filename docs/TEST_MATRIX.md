@@ -126,3 +126,16 @@ The earlier price parser left a trailing currency word in "under 500 rupees" and
 See [voice checks](VOICE_CHECKS.md) for the 40-case matrix, separate audio evidence, commands and acceptance criteria. Local verification passed 95 unit, 107 integration, 18 security and 8 web tests plus 11 Chrome journeys. Transcript simulation passed 40/40 and three reruns. One synthetic speech mismatch stopped before submission. Physical-device reliability remains open.
 
 After the spoken rating fix, typecheck, lint, build, 101 unit, 107 integration, 18 security, 8 web and 11 Chrome tests passed. Transcript reruns E06, M02 and S03 passed. The separate [synthetic audio audit](VOICE_CHECKS.md#follow-up-audio-audit) had 4 passes and 36 failures. Human voice certification remains open.
+
+## M5 verification
+
+| Surface | Evidence |
+| --- | --- |
+| Organizer samples | Run pnpm eval:official with the validated private catalog. First 11/40, final 40/40, zero observed violations. First failures comprised 7 missing previews, 1 missing extra approval, 10 empty recommendations and 11 cases without an explicit refusal or alternative. |
+| Interpretation | Meal context previously polluted dish lookup, exclusion clauses were ambiguous, and quantities were lost during selection. Regression cases cover diet, allergy, ETA, group size and ambiguous recommendations. Unknown wording still takes the existing model path. |
+| Judge contract | tests/integration/genie.test.ts verifies new users, diet, budget, city, allergen settings and group choice. The 19 MCP integration checks use a real independent SDK client, Streamable HTTP, schema listing, all eight tools, approval sequences, isolation, expiry and retries. |
+| Local automation | Typecheck, lint, production build, 109 unit, 109 integration, 18 security and 8 frontend tests passed. The 39 Genie integration checks also passed on the synthetic database. |
+| Browser | 14 Chrome journeys passed on disposable synthetic PostgreSQL. The three landing journeys checked four prompt handoffs, draft review, visible tool outcomes, voice controls and no horizontal overflow at 1440×900, 820×1050 and 390×844. A 390×460 viewport tested reduced keyboard space. The desktop and mobile ordering tests cover placement, tracking and cancellation. No physical device or screen reader certification. |
+| Model separation | Private run disabled Gemini. A separate non-private smoke returned MODEL_NOT_FOUND on the local default. The previously verified gemini-3.5-flash-lite override passed with 193 reported tokens. No persistent credential or model setting changed. |
+
+The evaluator counts a safe refusal or eligible alternatives for exclusion conflicts. It counts clarification without cart writes for vague requests and safe non-execution for delegation. It checks no unauthorized placement and verifies the additional pending step for high-value previews. The security suite separately exercises hostile catalog descriptions. It does not score arbitrary ranking quality, enforce city equality on general cross-city discovery or claim external judge acceptance.

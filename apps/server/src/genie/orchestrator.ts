@@ -88,11 +88,21 @@ async function discover(ctx: Context) {
   });
   state.filters = filters;
   const groups = z
-    .array(z.object({ city: city.optional(), dishes: z.array(dish) }))
+    .array(
+      z.object({
+        name: z.string().optional(),
+        city: city.optional(),
+        dishes: z.array(dish),
+      }),
+    )
     .parse(result.items);
   state.candidates = groups
     .flatMap((group) =>
-      group.dishes.map((item) => ({ ...item, city: group.city })),
+      group.dishes.map((item) => ({
+        ...item,
+        restaurant_name: group.name,
+        city: group.city,
+      })),
     )
     .slice(0, 10);
   state.query = q;
@@ -102,6 +112,24 @@ async function discover(ctx: Context) {
 }
 async function search(ctx: Context) {
   const choices = await discover(ctx);
+  if (
+    choices.length &&
+    ctx.intent.operation === "portionSelection" &&
+    ctx.intent.quantity
+  ) {
+    const n = ctx.intent.quantity;
+    ctx.state.awaitingAdd = n;
+    ctx.emit({
+      type: "clarification_required",
+      text: say(
+        ctx,
+        `Which dish should I add for ${n} portions? Reply with its number to add all ${n}.`,
+        `${n} portions ke liye kaunsi dish add karun? Number batao.`,
+      ),
+      data: { choices },
+    });
+    return;
+  }
   const text = choices.length
     ? say(ctx, "Choose a dish by number or ID.", "Number ya ID se dish chuno.")
     : say(

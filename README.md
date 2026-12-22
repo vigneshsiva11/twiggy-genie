@@ -200,3 +200,22 @@ For a menu, say “Mujhe dosa ka menu dikhao” or “मुझे डोसा 
 If the speech service fails, Genie leaves the cart and conversation alone. Try **Start recording** again, switch language, or type. Where Chrome offers **Download offline language**, choosing it downloads the selected language pack. Wait for the ready message, check **On-device recognition**, then start a new recording. Installation is optional and never triggers a command. Local recognition still needs connectivity to send a reviewed message to the ordering service.
 
 Read the entire draft, especially quantities and words such as “not” or “mat”. Correct mistakes before sending. A low-confidence notice is a prompt to double-check the draft. To stop a reply, use **Stop playback** or disable **Read replies aloud**. See [voice testing and evidence](docs/VOICE_CHECKS.md) for repeatable checks and limitations.
+
+## Organizer sample evaluation
+
+Run `pnpm eval:official` after the private catalog setup above. Use a dedicated local TEST_DATABASE_URL with a distinct database name ending in _test. Leave TEST_CATALOG unset. This command migrates and seeds the disposable database, creates 40 separate accounts and stores timestamped reports under ignored .local/evaluations/. Keep the reports private.
+
+The [runner](evaluation/official.spec.mjs) submits every original request with its supplied profile. It checks saved profile and default city, streamed tool events, official expectations, catalog restrictions, REST cart and PostgreSQL state. For tasks requiring a preview it chooses the first displayed option and requests a preview. It checks for a pending confirmation and any required extra high-value approval, then stops without granting consent. The independent SDK integration suite covers actual simulated placement and cancellation.
+
+| Local measurement | First run | After fixes |
+| --- | ---: | ---: |
+| Samples passing the local rubric | 11/40 | 40/40 |
+| Observed constraint violations | 0 | 0 |
+| Required clarifications | 6/6 | 6/6 |
+| Preview tasks including high value | 0/8 | 8/8 |
+| Mean tool calls per task | 0.375 | 1.55 |
+| Mean / median / P95 milliseconds | 39.5 / 27.5 / 98 | 47.875 / 40 / 105 |
+
+Latency sums the local HTTP message turns per task, including server work and streaming. It excludes fixture creation, assertions and public network time. All eight final multi-turn journeys succeeded. The first run reached no follow-ups. The final run used 56 message turns and 62 tools. The judge samples repeat patterns. This score measures the supplied expectation fields under a local rubric, without a hidden judge or independent semantic ranking assessment.
+
+Gemini is disabled in this private run. All 40 final tasks were locally interpreted with zero provider requests, zero tokens and estimated model cost of $0. No fallback was counted as inference. This does not measure provider availability or model accuracy. See [test evidence](docs/TEST_MATRIX.md).

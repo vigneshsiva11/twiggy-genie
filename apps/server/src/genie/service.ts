@@ -40,7 +40,7 @@ async function interpret(
   const intent = intentSchema.parse(result.intent);
   // Clarifications may carry ordinal selections in the local parser. Keep
   // model-generated fields out of that write-capable path entirely.
-  if (!["search", "cart", "track"].includes(intent.action))
+  if (intent.operation || !["search", "cart", "track"].includes(intent.action))
     return { action: "clarify", language: intent.language };
   return intent;
 }

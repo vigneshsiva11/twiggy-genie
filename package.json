@@ -20,6 +20,7 @@
     "web:dev": "vite apps/web",
     "web:build": "vite build apps/web",
     "test:web": "vitest run apps/web",
+    "eval:official": "vitest run evaluation/official.spec.mjs --silent=false",
     "test:e2e": "playwright test"
   },
   "dependencies": {

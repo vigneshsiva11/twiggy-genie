@@ -44,6 +44,7 @@ export const intentSchema = z.strictObject({
   operation: z
     .enum([
       "decrease",
+      "portionSelection",
       "undo",
       "cheaper",
       "milder",
@@ -77,6 +78,7 @@ export const stateSchema = z.object({
         name: z.string(),
         spice_level: z.number(),
         restaurant_id: z.string(),
+        restaurant_name: z.string().optional(),
         price: z.number(),
         city: city.optional(),
         eta_minutes: z.number().optional(),

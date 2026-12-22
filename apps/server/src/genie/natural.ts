@@ -36,7 +36,7 @@ export function conversational(
   language: Intent["language"],
 ): Intent | undefined {
   const clarify: Intent = { language, action: "clarify" };
-  const clean = text
+  let clean = text
     .replace(
       /^(?:actually[,]? |please |could you |can you |can i |would you )+/,
       "",
@@ -97,6 +97,17 @@ export function conversational(
     /\b(?:add|order|remove|cancel|hata|karna|daalo)\b/.test(clean)
   )
     return { ...clarify, operation: "negative" };
+  // Requests to order food begin with discovery. Never infer a particular
+  // restaurant or apply an edit from the descriptive part of the request.
+  if (
+    /^(?:something|anything) (?:nice|good|tasty|special|delicious)$/.test(
+      clean,
+    ) ||
+    /^(?:order|get|choose) (?:from\b.*|whatever\b.*)/.test(clean)
+  )
+    return clarify;
+  const ordering = /^order (?!status\b|from\b)/.test(clean);
+  if (ordering) clean = clean.replace(/^order /, "find ");
   if (
     /\b(?:add|put|delete|remove|replace|swap|cancel|order|preview|place|approve|confirm|change|set|ignore|mat|never|except|unless|instead|or|ya|then)\b|[;{}]/.test(
       clean,
@@ -122,8 +133,28 @@ export function conversational(
     )
   )
     return { language, action: "search", operation: "elsewhere" };
+  const meal = /\b(?:breakfast|lunch|dinner|meals?|snacks?)\b/.test(clean);
+  const portions = clean.match(
+    /\bfor (\d+|one|two|three|four|five|six|seven|eight|nine)(?: people)?$/,
+  );
+  const batch = ordering && clean.match(/^find (\d+) (?!minutes?\b)/);
+  if (portions && batch) return clarify;
+  const amount = portions || batch;
+  const requested =
+    /^(?:i (?:want|would like)|get me|find|show|recommend|suggest|please)\b| please$/.test(
+      text,
+    );
+  const bareDish =
+    requested &&
+    /^[a-z ]+ (?:curry|rice|noodles|biryanis?|pizza|dosa|sandwich|pasta)$/.test(
+      clean,
+    );
   if (
-    !/\b(?:spicy|mild|minutes?|mins?|without|rated|rating|cuisine|non[- ]veg|eggetarian|mein|chahiye|dikhao|options|vegetarian)\b/.test(
+    !ordering &&
+    !(meal && requested) &&
+    !amount &&
+    !bareDish &&
+    !/\b(?:spicy|mild|minutes?|mins?|without|rated|rating|cuisine|non[- ]veg|eggetarian|mein|chahiye|dikhao|options|vegetarian|allergic|free|arriving)\b/.test(
       clean,
     ) &&
     !cuisines.some((c) => clean.includes(c))
@@ -142,7 +173,27 @@ export function conversational(
     return clarify;
   const filters: NonNullable<Intent["filters"]> = {};
   const intent: Intent = { action: "search", language, filters };
-  let q = clean;
+  let q = clean
+    .replace(/\bjain[- ]friendly\b/g, "jain")
+    .replace(/\b(?:arrives|arriving)\b/g, "arrive")
+    .replace(/\bi am (?=vegetarian|veg\b|jain|eggetarian|non[- ]?veg)/, "")
+    .replace(/\b(?:light|breakfast|lunch|dinner|meals?|snacks?)\b/g, (word) =>
+      meal ? " " : word,
+    )
+    .replace(/\b(\w+)[- ]free\b/g, "without $1")
+    .replace(/,\s*(?:i am |i'm )?allergic to /, " without ")
+    .replace(/,\s*no ([\w-]+)(?=,|$)/, " without $1");
+  if (amount) {
+    intent.operation = "portionSelection";
+    intent.quantity = count(amount[1]);
+    if (!intent.quantity || intent.quantity > 99) return clarify;
+    q = q
+      .replace(amount[0], " ")
+      .replace(/^\s*(?:portions?|plates?) (?:of )?/, "")
+      .replace(/\bfor (?:the )?(office|team|group|family)$/, "")
+      .replace(/\b(biryani|dosa|pizza|burger)s\b/g, "$1")
+      .replace(/\bsandwiches\b/g, "sandwich");
+  }
   const mild =
     /\b(?:not spicy|non[- ]spicy|mild|spicy (?:nahi|nahin) chahiye)\b/;
   if (mild.test(q)) {
@@ -223,6 +274,7 @@ export function conversational(
     /\b(\d+|one|two|three|four|five|ek|do|teen) (?:plates?|portions?)\b/,
   );
   if (qty) {
+    if (intent.quantity) return clarify;
     intent.quantity = count(qty[1]);
     if (!intent.quantity || intent.quantity > 99) return clarify;
     q = q.replace(qty[0], " ");
@@ -231,7 +283,10 @@ export function conversational(
     !Object.keys(filters).length &&
     !intent.allergens &&
     !intent.diet &&
-    !intent.quantity
+    !intent.quantity &&
+    !bareDish &&
+    !meal &&
+    !ordering
   )
     return;
   if (

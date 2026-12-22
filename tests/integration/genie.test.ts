@@ -686,3 +686,42 @@ it("cart references never order, and an allergy applies to subsequent additions"
   await send("Paneer mat add karna.", voice);
   expect(await cart()).toEqual(before);
 });
+it("checks the judge profile, default city, and disposable account isolation", async () => {
+  const p = { diet: "jain", city: "Pune", allergens: ["peanut"], budget: 420 };
+  const a = await fresh(p),
+    b = await fresh(p);
+  const profile = (await call(a, "profile").expect(200)).body;
+  expect(profile).toMatchObject({
+    diet: p.diet,
+    allergens: p.allergens,
+    default_budget_rupees: 420,
+  });
+  expect((await call(b, "profile")).body.user_id).not.toBe(profile.user_id);
+  expect((await call(a, "addresses")).body).toContainEqual(
+    expect.objectContaining({ city: p.city, is_default: true }),
+  );
+});
+it("keeps group quantities pending until an explicit dish choice and still gates high value", async () => {
+  const { send, cart } = await chat();
+  const options = await send("Order 9 dosas for the team");
+  expect(options.last.type).toBe("clarification_required");
+  expect((await cart()).items).toHaveLength(0);
+  const rows = z
+    .array(z.object({ id: z.string(), price: z.number() }))
+    .parse(options.data.choices);
+  const pick = rows.find((d) => d.price * 9 > 2000)!;
+  expect(pick).toBeDefined();
+  await send(pick.id);
+  expect((await cart()).items).toMatchObject([{ id: pick.id, quantity: 9 }]);
+  const preview = await send("Preview my order");
+  expect(preview.last.type).toBe("confirmation_required");
+  expect(preview.data.preview).toMatchObject({
+    warnings: expect.arrayContaining([
+      expect.objectContaining({ code: "HIGH_VALUE_ACK_REQUIRED" }),
+    ]),
+  });
+  expect((await send("Yes", { source: "voice" })).last.type).toBe(
+    "clarification_required",
+  );
+  expect((await cart()).items[0].quantity).toBe(9);
+});

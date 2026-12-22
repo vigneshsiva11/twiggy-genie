@@ -17,6 +17,11 @@ import {
   Utensils,
   ArrowRight,
   ShieldCheck,
+  Leaf,
+  Mic,
+  Clock3,
+  Flame,
+  WheatOff,
 } from "lucide-react";
 import { api, request, stream, friendly, HttpError } from "./api";
 import type {
@@ -65,18 +70,109 @@ function Brand() {
     </div>
   );
 }
+const examples = [
+  ["Find spicy vegetarian food under ₹300.", Flame],
+  ["Show Jain-friendly meals.", Leaf],
+  ["Find food without peanuts.", WheatOff],
+  ["Show food arriving within 30 minutes.", Clock3],
+] as const;
+
+function Landing({
+  enter,
+}: {
+  enter: (signup: boolean, prompt?: string) => void;
+}) {
+  return (
+    <main className="landing">
+      <div className="home-nav">
+        <Brand />
+        <button className="link" onClick={() => enter(false)}>
+          Sign in <ArrowRight size={16} />
+        </button>
+      </div>
+      <section className="hero">
+        <div>
+          <div className="tag">
+            <Sparkles size={16} /> YOUR FOOD ASSISTANT
+          </div>
+          <h1>
+            What sounds
+            <br />
+            <em>good today?</em>
+          </h1>
+          <p>
+            Tell Genie what you’re craving in English or Hinglish. Get menu
+            picks that fit your preferences and budget.
+          </p>
+          <button className="primary" onClick={() => enter(false)}>
+            Start Ordering <ArrowRight size={20} />
+          </button>
+          <button className="link join" onClick={() => enter(true)}>
+            New here? Create an account
+          </button>
+        </div>
+        <img
+          src="/bowl.svg"
+          alt="Illustrated rice bowl with fresh greens and paneer"
+        />
+      </section>
+      <section className="ideas" aria-labelledby="ideas-title">
+        <h2 id="ideas-title">Try asking Genie</h2>
+        <div>
+          {examples.map(([prompt, Icon]) => (
+            <button key={prompt} onClick={() => enter(false, prompt)}>
+              <Icon size={21} />
+              <span>{prompt}</span>
+              <ArrowRight size={16} />
+            </button>
+          ))}
+        </div>
+      </section>
+      <footer>
+        <span>
+          <Mic />
+          Speak or type
+        </span>
+        <span>
+          <Leaf />
+          Diet and allergy filters
+        </span>
+        <span>
+          <ShieldCheck />
+          You approve every order
+        </span>
+        <small>Simulation only · No payments or deliveries</small>
+      </footer>
+    </main>
+  );
+}
 function App() {
   const [user, setUser] = useState(readSession);
+  const [auth, showAuth] = useState(false),
+    [prompt, prepare] = useState("");
   const [signup, mode] = useState(false),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   function logout() {
+    showAuth(true);
+    prepare("");
     sessionStorage.removeItem(key);
     setUser(null);
     warn("");
     mode(false);
   }
-  if (user) return <Workspace initial={user} logout={logout} />;
+  if (user) return <Workspace initial={user} draft={prompt} logout={logout} />;
+  if (!auth)
+    return (
+      <Landing
+        enter={(register, text = "") => {
+          prepare(text);
+          mode(register);
+          showAuth(true);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   return (
     <main className="auth">
       <section className="art">
@@ -126,7 +222,19 @@ function App() {
           }}
         >
           <Brand />
+          <button
+            type="button"
+            className="link back"
+            disabled={busy}
+            onClick={() => {
+              showAuth(false);
+              warn("");
+            }}
+          >
+            ← Back to home
+          </button>
           <h2>{signup ? "Create an account" : "Welcome back"}</h2>
+          {prompt && <p className="draft-note">Your draft · {prompt}</p>}
           <p>
             {signup
               ? "Save preferences, build your cart and track your orders."
@@ -187,9 +295,11 @@ type Snapshot = {
 type Tab = "Chat" | "Explore" | "Profile";
 function Workspace({
   initial,
+  draft,
   logout,
 }: {
   initial: Session;
+  draft: string;
   logout: () => void;
 }) {
   const [session, update] = useState(initial),
@@ -200,9 +310,26 @@ function Workspace({
     [panel, open] = useState(false),
     [busy, wait] = useState(false),
     [notice, tell] = useState(""),
-    [input, type] = useState(""),
+    [input, type] = useState(draft),
     [tools, trace] = useState<string[]>([]);
   const voice = useVoice(tab === "Chat" && !panel, type);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const size = () => {
+      if (viewport.scale === 1)
+        document.documentElement.style.setProperty(
+          "--view-height",
+          viewport.height + "px",
+        );
+    };
+    size();
+    viewport.addEventListener("resize", size);
+    return () => {
+      viewport.removeEventListener("resize", size);
+      document.documentElement.style.removeProperty("--view-height");
+    };
+  }, []);
   const [results, show] = useState<Restaurant[]>();
   const bottom = useRef<HTMLDivElement>(null),
     live = useRef(true),
@@ -256,7 +383,13 @@ function Workspace({
     else dialog.current?.close();
   }, [panel]);
   useEffect(() => {
-    if (tab === "Chat") bottom.current?.scrollIntoView({ block: "end" });
+    if (tab === "Chat" && lines.length) {
+      const last =
+        bottom.current?.parentElement?.querySelector(".turn:last-of-type");
+      if (!busy && lines.at(-1)?.choices?.length)
+        last?.scrollIntoView({ block: "start" });
+      else bottom.current?.scrollIntoView({ block: "end" });
+    }
   }, [lines, tab, tools, snap?.conversation.state.pending?.step]);
   async function run(job: () => Promise<void>) {
     if (lock.current) return false;
@@ -405,7 +538,11 @@ function Workspace({
       );
     });
   }
-  function choice(d: Dish, index: number) {
+  function choice(d: Dish, index: number, current = false) {
+    const portions =
+      current && state.candidates?.[index]?.id === d.id
+        ? state.awaitingAdd
+        : undefined;
     return (
       <div className="row dish" key={d.id}>
         <div>
@@ -413,18 +550,21 @@ function Workspace({
             {index + 1}. {d.name}
           </strong>
           <small>
+            {d.restaurant_name && (
+              <span className="venue">{d.restaurant_name}</span>
+            )}
             {d.id} · ₹{d.price}
             {d.city && " · " + d.city}
             {d.eta_minutes !== undefined && " · Est. " + d.eta_minutes + " min"}
           </small>
         </div>
         <button
-          aria-label={"Add " + d.name}
+          aria-label={"Add " + (portions ? portions + " × " : "") + d.name}
           disabled={blocked}
-          onClick={() => edit(d, "add", 1)}
+          onClick={() => (portions ? send(d.id) : edit(d, "add", 1))}
         >
           <Plus size={16} />
-          Add
+          Add{portions ? " ×" + portions : ""}
         </button>
       </div>
     );
@@ -639,7 +779,7 @@ function Workspace({
                     <small>
                       {r.city} · {r.cuisine} · {r.eta_minutes} min
                     </small>
-                    {r.dishes.map(choice)}
+                    {r.dishes.map((d, i) => choice(d, i))}
                   </article>
                 ))}
               </div>
@@ -682,7 +822,7 @@ function Workspace({
                   <article key={l.id} className="turn">
                     <div className="mine">{l.text}</div>
                     {l.reply && l.tools.length > 0 && (
-                      <small>
+                      <small className="trace" aria-label="Tool activity">
                         {l.tools.map((x, i) => (
                           <span key={i} style={{ display: "block" }}>
                             {x.replaceAll("_", " ")}
@@ -694,13 +834,15 @@ function Workspace({
                       <div className="answer">
                         <b>Genie</b>
                         <p>{l.reply}</p>
-                        {l.choices?.map(choice)}
+                        {l.choices?.map((d, i) =>
+                          choice(d, i, l.id === lines.at(-1)?.id),
+                        )}
                       </div>
                     )}
                   </article>
                 ))}
                 {busy && (
-                  <p role="status">
+                  <p className="working" role="status">
                     {tools.length
                       ? tools.join(" · ").replaceAll("_", " ")
                       : "Working…"}
