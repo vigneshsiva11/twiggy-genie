@@ -268,6 +268,17 @@ async function offerMenu(ctx: Context, cart: Cart) {
 async function edit(ctx: Context) {
   const { intent, state } = ctx;
   const cart = cartSchema.parse(await ctx.tool("view_cart", {}));
+  if (intent.operation === "previousItem") {
+    const latest = state.undo;
+    if (
+      !latest ||
+      latest.cartId !== cart.id ||
+      latest.version !== cart.version ||
+      !cart.items.some((line) => line.id === latest.id)
+    )
+      return clarify(ctx, cart.items);
+    intent.dishId = latest.id;
+  }
   if (
     intent.action === "replace" ||
     (state.replacementFor &&

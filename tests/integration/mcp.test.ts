@@ -89,6 +89,11 @@ it("real SDK lists and exercises all eight tools with streamed form elicitation"
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual([...names].sort());
   expect(tools.every((t) => t.inputSchema.type === "object")).toBe(true);
+  for (const t of tools) {
+    expect(t.description?.trim().length).toBeGreaterThan(10);
+    expect(t.outputSchema?.type).toBe("object");
+    expect(t.outputSchema?.required).toBeTruthy();
+  }
   const results = await invoke("search_restaurants", {
     city: "Bengaluru",
     maxPrice: 400,
@@ -182,6 +187,11 @@ it("rejects unsafe, closed, mixed, nonexistent and malformed inputs", async () =
   );
   await invoke("preview_order", { address: "override" }, "VALIDATION_ERROR");
   await invoke("preview_order", { budget: 300 }, "HARD_BUDGET_EXCEEDED");
+  await invoke(
+    "place_order",
+    { idempotencyKey: randomUUID() },
+    "VALIDATION_ERROR",
+  );
   await invoke(
     "place_order",
     { confirmationId: randomUUID(), idempotencyKey: "a", approved: true },

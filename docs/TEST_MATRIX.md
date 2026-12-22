@@ -143,3 +143,7 @@ The evaluator counts a safe refusal or eligible alternatives for exclusion confl
 ### Prefilled mobile draft
 
 Hosted testing exposed a missed Send click when a landing example was sent without first editing the input. Focus hid the bottom navigation and moved the button during the pointer gesture. The layout now follows viewport height and keeps navigation stable. The 390px regression failed before the fix and passed afterwards. The landing journey sends the first draft unfocused and sends a second message after typing.
+
+### Judge follow-up audit
+
+See [M5 evaluation](EVALUATION.md). The 246 passing application tests include 41 Genie and 19 MCP integration cases. Two additional conversational journeys exercise chained filters, English and Hinglish, negation, decrement, previous-item removal and ambiguous replacement. The independent SDK checks output schemas and rejects missing confirmation IDs. All 14 Chrome journeys passed and six transcript cases were repeated successfully.

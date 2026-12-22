@@ -45,6 +45,7 @@ export const intentSchema = z.strictObject({
     .enum([
       "decrease",
       "portionSelection",
+      "previousItem",
       "undo",
       "cheaper",
       "milder",

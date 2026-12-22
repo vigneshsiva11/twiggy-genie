@@ -92,3 +92,7 @@ The public page passes a selected example into React state. Authentication creat
 The local interpreter handles meal terms, exclusion clauses, delivery constraints and group quantities. A group request lists real dishes and records the requested quantity for a single follow-up selection. An explicit choice goes through the versioned cart service. A model cannot initiate the pending edit. Suggestions display the restaurant name returned by the tool. Descriptions remain outside the model context.
 
 The private evaluation enters through authenticated Express routes using Supertest. Genie calls the SDK commerce adapter. The runner compares the streamed result against the original expectations and reads the cart, order count and message metrics from isolated PostgreSQL. It has no placement permission or production route. See evaluation/official.spec.mjs and the README for scoring boundaries.
+
+### Judge interface
+
+All eight tools expose input and output JSON schemas. Successful results preserve the same JSON in structuredContent and the text payload. The official SDK checks the declared success schema. Tool errors remain tagged with isError. The local conversational interpreter can decrement a known quantity or remove a previous item when the last edit belongs to the same cart version. Commerce still validates the mutation. The opt-in model probe is independent of the private organizer evaluation.

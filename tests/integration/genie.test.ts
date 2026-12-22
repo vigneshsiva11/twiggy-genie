@@ -725,3 +725,61 @@ it("keeps group quantities pending until an explicit dish choice and still gates
   );
   expect((await cart()).items[0].quantity).toBe(9);
 });
+it("retains constraints across conversational refinements and respects an empty result", async () => {
+  const { send, cart, path, token } = await chat();
+  for (const text of [
+    "Show me vegetarian food under ₹300.",
+    "Anything spicy without peanuts?",
+    "Can it arrive within 30 minutes?",
+    "Only restaurants rated at least four.",
+  ]) {
+    const r = await send(text);
+    expect(r.last.type).toBe("message_completed");
+    const options = z
+      .array(
+        z.object({
+          price: z.number(),
+          spice_level: z.number(),
+          eta_minutes: z.number(),
+        }),
+      )
+      .parse(r.data.choices);
+    if (!options.length) expect(r.last.text).toMatch(/no eligible/i);
+    for (const d of options) expect(d.price).toBeLessThanOrEqual(300);
+  }
+  const state = (await call(token, path)).body.state;
+  expect(state).toMatchObject({
+    budget: 300,
+    filters: { minSpice: 3, maxEta: 30, minRestaurantRating: 4 },
+  });
+  expect(state.query).toBeUndefined();
+  for (const text of [
+    "Paneer mat add karna.",
+    "Don't order yet.",
+    "What's in my cart?",
+    "Show Jain food.",
+    "Track my last order.",
+  ]) {
+    const r = await send(text);
+    expect(r.last.type).not.toBe("error");
+    expect((await cart()).items).toEqual([]);
+  }
+});
+it("uses latest cart version for conversational decrement and previous item removal", async () => {
+  const { send, cart } = await chat();
+  expect((await send("Remove the previous item.")).last.type).toBe(
+    "clarification_required",
+  );
+  await send("Show dosa");
+  await send("Pehla wala add karo.");
+  await send("Make it two.");
+  expect((await cart()).items[0].quantity).toBe(2);
+  await send("Actually, remove one.");
+  expect((await cart()).items[0].quantity).toBe(1);
+  await send("Show me something cheaper.");
+  await send("Remove the previous item.");
+  expect((await cart()).items).toEqual([]);
+  expect((await send("Replace it with something less spicy.")).last.type).toBe(
+    "clarification_required",
+  );
+});

@@ -155,8 +155,68 @@ async function preview(
   };
 }
 
+const dishResult = z.looseObject({
+  id: did,
+  name: z.string(),
+  price: z.int(),
+  restaurant_id: rid,
+  eta_minutes: z.number().optional(),
+});
+const cartResult = z.looseObject({
+  version: z.int(),
+  items: z.array(dishResult.extend({ quantity: z.int() })),
+  total_rupees: z.int(),
+});
+const lines = z.array(
+  z.looseObject({
+    dish_id: did,
+    dish_name_snapshot: z.string(),
+    quantity: z.int(),
+    unit_price_snapshot: z.int(),
+    line_total_rupees: z.int(),
+  }),
+);
+const receiptResult = z.looseObject({
+  orderId: z.string(),
+  status: z.string(),
+});
+const orderResult = receiptResult.extend({
+  restaurantId: rid,
+  total_rupees: z.int(),
+  items: lines,
+  events: z.array(
+    z.looseObject({ new_status: z.string(), occurred_at: z.string() }),
+  ),
+});
+const pageResult = z.looseObject({ page: z.int(), total: z.int() });
+const outputs = {
+  search_restaurants: pageResult.extend({
+    items: z.array(
+      z.looseObject({
+        id: rid,
+        name: z.string(),
+        city: z.string(),
+        dishes: z.array(dishResult),
+      }),
+    ),
+  }),
+  get_menu: pageResult.extend({ items: z.array(dishResult) }),
+  add_to_cart: cartResult,
+  view_cart: cartResult,
+  preview_order: z.looseObject({
+    confirmationId: z.string(),
+    expiresAt: z.string(),
+    total_rupees: z.int(),
+    requiredApprovals: z.array(z.string()),
+    approvalStatus: z.enum(["pending", "approved", "declined"]),
+    items: lines,
+  }),
+  place_order: receiptResult,
+  track_order: orderResult,
+  cancel_order: orderResult,
+};
 function tool<T extends z.ZodObject>(
-  name: string,
+  name: keyof typeof outputs,
   description: string,
   schema: T,
   execute: (input: z.output<T>, requestId: string | number) => Promise<unknown>,
@@ -165,7 +225,14 @@ function tool<T extends z.ZodObject>(
     io: "input",
   }) as Tool["inputSchema"];
   return {
-    definition: { name, description, inputSchema },
+    definition: {
+      name,
+      description,
+      inputSchema,
+      outputSchema: z.toJSONSchema(outputs[name], {
+        target: "draft-7",
+      }) as Tool["outputSchema"],
+    },
     run: (raw: unknown, id: string | number) => execute(schema.parse(raw), id),
   };
 }

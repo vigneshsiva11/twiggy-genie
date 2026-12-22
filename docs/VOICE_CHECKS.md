@@ -59,3 +59,5 @@ Some differences preserved meaning, including currency formatting and “four”
 Eight separate recognition-only probes used slow, fast, noisy, repeated, quantity, negation, dish and Hinglish clips. Only negation matched exactly. Fast speech timed out. The other six differed, including a misheard quantity. Four additional probes delaying audio until after recognition started still produced one empty and three different transcripts. No commerce requests were sent by these probes. This does not establish a cause for earlier network events.
 
 Human audio acceptance remains open. The 10% synthetic exact-match and scenario pass rate cannot estimate accuracy for human speakers. The four accepted drafts are too few to certify the 95% targets. Repeat with consented human speech across the full matrix, with original drafts, corrections, timing and playback logged separately. Keep checkout behind trusted approval.
+
+M5 judge rerun repeated M02, M03, M06, S01, S03 and S10 with transcript injection. All six passed. No new human audio was collected. The earlier three reviewed microphone submissions and 4/40 synthetic audio result remain separate.

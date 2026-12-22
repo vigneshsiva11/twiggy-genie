@@ -60,6 +60,10 @@ export function conversational(
     )
   )
     return { language, action: "search", operation: "eta" };
+  if (/^(?:remove|take off) (?:one|1)(?: portion| plate)?$/.test(clean))
+    return { language, action: "set", operation: "decrease", quantity: 1 };
+  if (/^remove (?:the )?(?:previous|last) (?:item|dish)$/.test(clean))
+    return { language, action: "remove", operation: "previousItem" };
   const change = clean.match(
     /^(?:(?:make (?:it|that)|set (?:it|quantity) to) ([a-z]+|\d+)(?: plates?| portions?)?|([a-z]+|\d+) (?:plates?|portions?) (kam )?kar do)$/,
   );
@@ -174,6 +178,9 @@ export function conversational(
   const filters: NonNullable<Intent["filters"]> = {};
   const intent: Intent = { action: "search", language, filters };
   let q = clean
+    .replace(/^only (?=restaurants? )/, "")
+    .replace(/^anything /, "")
+    .replace(/^can it arrive /, "arrive ")
     .replace(/\bjain[- ]friendly\b/g, "jain")
     .replace(/\b(?:arrives|arriving)\b/g, "arrive")
     .replace(/\bi am (?=vegetarian|veg\b|jain|eggetarian|non[- ]?veg)/, "")
