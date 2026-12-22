@@ -67,16 +67,8 @@ jobs:
         env:
           ARCHIVE: ${{ secrets.TWIGGY_DATASET_URL }}
         run: |
-          if [[ -z "$ARCHIVE" ]]; then
-            echo "::warning::TWIGGY_DATASET_URL is unset. Private archive verification is blocked."
-            echo "Private catalog suite **blocked**. Configure TWIGGY_DATASET_URL." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          curl --proto '=https' --fail --silent --max-time 60 "$ARCHIVE" -o "$RUNNER_TEMP/catalog.zip"
-          mkdir -p data/original
-          for file in dishes restaurants intents; do
-            unzip -p "$RUNNER_TEMP/catalog.zip" "twiggy_genie_v1/$file.json" > "data/original/$file.json"
-          done
+          umask 077
+          python3 -I scripts/ci_catalog.py
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Full private integration and security
         id: private_tests
