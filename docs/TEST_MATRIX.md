@@ -147,3 +147,7 @@ Hosted testing exposed a missed Send click when a landing example was sent witho
 ### Judge follow-up audit
 
 See [M5 evaluation](EVALUATION.md). The 246 passing application tests include 41 Genie and 19 MCP integration cases. Two additional conversational journeys exercise chained filters, English and Hinglish, negation, decrement, previous-item removal and ambiguous replacement. The independent SDK checks output schemas and rejects missing confirmation IDs. All 14 Chrome journeys passed and six transcript cases were repeated successfully.
+
+## M6
+
+M6 local verification on 23 December 2026 passed typecheck, lint, build, 109 unit, 115 integration, 18 security and 8 web tests. The initial database outage required restarting local PostgreSQL. An SDK timeout on the subsequent run did not recur in 19 isolated SDK tests or the full rerun. New cases exercise 502/504 bounds, Retry-After with preserved choices and simulated idle-client loss with a real replacement query. Chrome passed 14/14. Synthetic audio E03 passed and H03 stopped at draft mismatch. Text controls passed 2/2. No new human speech measurement. Hosted checks before backend rollout found matching frontend assets, working streamed recommendations and no horizontal overflow at 1440, 820 and 390 px. First health response took 27.55 s, warm health 0.35 s. CI 51117045355 executed private integration and security after the archive fix.

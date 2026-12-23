@@ -68,7 +68,7 @@ export async function interpretGemini(
         ? state.query.slice(0, 100)
         : undefined,
   };
-  const timeout = AbortSignal.timeout(12000);
+  const timeout = AbortSignal.timeout(20_000);
   try {
     const deadline = AbortSignal.any([signal, timeout]);
     const generate = () =>
@@ -102,7 +102,10 @@ export async function interpretGemini(
       );
     let result = await generate();
     // Retry classification only, before any tool runs. Keep one shared deadline.
-    if (result.status === 503 && !result.headers.has("retry-after")) {
+    if (
+      [502, 503, 504].includes(result.status) &&
+      !result.headers.has("retry-after")
+    ) {
       await result.body?.cancel();
       await delay(500, undefined, { signal: deadline });
       result = await generate();

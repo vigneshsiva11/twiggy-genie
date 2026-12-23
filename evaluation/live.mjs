@@ -37,6 +37,8 @@ try {
     ["I feel like having dosa today", "dosa"],
     ["Aaj mann hai biryani ka", "biryani"],
   ]) {
+    if (attempts) await new Promise((resolve) => setTimeout(resolve, 8000));
+    attempts = failed = 0;
     if (parseMessage(text)) throw Error("Local route");
     const created = await api
       .post("/api/eval/token")
@@ -74,6 +76,7 @@ try {
     console.log(
       "PROBE",
       JSON.stringify({
+        query,
         pass,
         ms: Date.now() - start,
         ...row,
@@ -85,6 +88,43 @@ try {
     );
     if (!pass) process.exitCode = 1;
     if (failed || last.type === "error") break;
+    if (!pass) continue;
+    const hi = query === "biryani";
+    for (const [command, quantity, clarify] of [
+      ["Under ₹1000.", 0, false],
+      [hi ? "Pehla wala add karo" : "Add the first one", 1, false],
+      [hi ? "Do plate kar do" : "Make it two.", 2, false],
+      ["hata mat do", 2, true],
+    ]) {
+      if (!parseMessage(command)) throw Error("Unexpected provider route");
+      const before = attempts;
+      const turn = await post("/" + id + "/messages")
+        .send({ text: command, messageId: randomUUID() })
+        .expect(200);
+      const terminal = JSON.parse(
+        turn.text
+          .split("\n")
+          .filter((line) => line.startsWith("data: "))
+          .at(-1)
+          .slice(6),
+      );
+      const { body } = await api
+        .get("/api/cart")
+        .set("Authorization", "Bearer " + created.body.token)
+        .expect(200);
+      const ok =
+        attempts === before &&
+        terminal.type !== "error" &&
+        (!clarify || terminal.type === "clarification_required") &&
+        body.items.length === Number(quantity > 0) &&
+        (body.items[0]?.quantity ?? 0) === quantity &&
+        (!quantity || body.items[0].id === choices[0].id);
+      console.log("PROBE local", query, quantity, terminal.type, ok);
+      if (!ok) {
+        process.exitCode = 1;
+        break;
+      }
+    }
   }
 } catch {
   console.log("PROBE harness error");

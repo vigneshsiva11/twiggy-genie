@@ -32,3 +32,9 @@ The 40 final local-parser tasks used 56 turns, 33 searches, 13 cart reads, 8 add
 Use only an authorized free project and a prepared local _synthetic_test database, with GEMINI_API_KEY and GEMINI_MODEL configured privately. Opt in using RUN_LIVE_GEMINI=yes and run `node --import tsx evaluation/live.mjs`. Only synthetic prompts are sent. The probe stops on provider failure. The measured run used gemini-3.5-flash-lite. English search returned matching options in 8,033 ms with 171 reported tokens and one search. Hinglish timed out after 12,071 ms without a tool call. One usable interpretation was correct. Provider failure was 1/2 HTTP attempts and completion was 1/2 tasks. No usage was returned for the timeout. Estimated direct free-tier cost was $0. Billing records were not inspected.
 
 Voice evidence is separate. See [voice checks](VOICE_CHECKS.md) for controlled transcripts, human review and the unsuccessful synthetic recognition trials.
+
+## M6 regression, 23 December 2026
+
+The original 11/40 baseline remains separate. The local organizer rerun achieved 40/40 with zero violations, 6/6 clarifications, 8/8 preview tasks and 8/8 multi-turn tasks. Mean tool count was 1.55 and p95 was 154 ms. No model calls or fallbacks occurred.
+
+With an authorized gemini-3.5-flash-lite override on a local synthetic database, evaluation/live.mjs spaced two discovery calls by at least eight seconds. English took 1,512 ms and Hinglish 1,621 ms. Each used one HTTP attempt, 171 tokens and one successful search. Both responses were usable and matched the requested dish. Neither hit a provider error. Each conversation then passed four local checks covering a price limit, ordinal selection, quantity edit and clarification without removal. These eight follow-ups add no Gemini successes. The previous Hinglish timeout remains evidence of availability risk. Two successes cannot establish sustained reliability or prove the longer deadline caused the improvement.

@@ -35,6 +35,25 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
+it("replaces a disconnected idle database client without exposing errors", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const client = await pool.connect();
+    client.release();
+    client.emit("error", new Error("private diagnostic"));
+    expect(warn).toHaveBeenCalledWith('{"event":"database_idle_disconnect"}');
+    const next = await pool.connect();
+    try {
+      expect(next).not.toBe(client);
+      expect((await next.query("select 1")).rowCount).toBe(1);
+    } finally {
+      next.release();
+    }
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 it("English filters persist through follow-up budget and cart edits", async () => {
   const { send, cart, path, token } = await chat();
   const r = await send("Show vegetarian biryani.");
@@ -448,7 +467,9 @@ it("a question mentioning an ID cannot complete a pending write", async () => {
 it.each([
   [404, "MODEL_NOT_FOUND", 1],
   [429, "MODEL_RATE_LIMITED", 1],
+  [502, "MODEL_UNAVAILABLE", 2],
   [503, "MODEL_UNAVAILABLE", 2],
+  [504, "MODEL_UNAVAILABLE", 2],
 ] as const)(
   "bounds Gemini attempts for HTTP %i without dispatching tools",
   async (status, code, attempts) => {
@@ -467,6 +488,25 @@ it.each([
     expect((await cart()).items).toEqual([]);
   },
 );
+
+it("respects Retry-After and preserves the previous choices", async () => {
+  const { send, cart } = await chat();
+  const search = await send("Show dosa");
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  const generate = vi.fn(
+    async () =>
+      new Response(null, { status: 503, headers: { "Retry-After": "30" } }),
+  );
+  vi.stubGlobal("fetch", generate);
+  expect((await send("Craving hot soup")).data.code).toBe("MODEL_UNAVAILABLE");
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect((await cart()).items).toEqual([]);
+  await send("Add the first one");
+  expect((await cart()).items[0].id).toBe(
+    z.array(z.object({ id: z.string() })).parse(search.data.choices)[0].id,
+  );
+});
 
 it("recovers a transient 503 before one authorized search", async () => {
   const { send } = await chat();

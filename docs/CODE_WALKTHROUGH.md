@@ -56,7 +56,7 @@ Reuse the original message UUID and payload on reconnect. The [conversation repo
 
 The server passes a transaction callback through the authenticated adapter or trusted confirmation handler. Cart edits, placement and cancellation write a minimal response and updated context in the same PostgreSQL transaction as the commerce change. The callback checks the active message and clears pending approval. Losing that reservation rolls back the write. No model or network call runs inside the callback. Normal completion enriches only the old message with full events and metrics. A crash can leave just the minimal receipt and incomplete telemetry. A disconnect cannot undo a committed transaction.
 
-Gemini classification has a 12-second deadline across both attempts. Only HTTP 503 without Retry-After gets a second attempt, after 500 ms. Cancellation stops the wait and tool execution remains outside the retry. A missing model, quota exhaustion and service failure yield safe error codes. Deterministic commands still run independently. Search removes leading texture and temperature words for discovery. Saved restrictions remain authoritative.
+Gemini classification has a 20-second deadline across both attempts. Only HTTP 502, 503 or 504 without Retry-After gets a second attempt, after 500 ms. Cancellation stops the wait and tool execution remains outside the retry. A missing model, quota exhaustion and service failure yield safe error codes. Deterministic commands still run independently. Search removes leading texture and temperature words for discovery. Saved restrictions remain authoritative.
 
 ## 8. Follow the browser
 
