@@ -904,3 +904,24 @@ it("keeps English and Hinglish cart totals local without authorizing checkout", 
   expect(generate).not.toHaveBeenCalled();
   expect((await cart()).items[0].quantity).toBe(1);
 });
+
+it("reviewed mixed-script exclusions and spoken limits govern typed cart edits", async () => {
+  const voice = { source: "voice" };
+  const { send, cart } = await chat();
+  await send("पीनट एलर्जी है", voice);
+  expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
+  await send("Show vegetarian food under three hundred rupees", voice);
+  expect((await send("add D0001")).data.code).toBe("HARD_BUDGET_EXCEEDED");
+  expect((await cart()).items).toEqual([]);
+  const delivery = await send(
+    "Show something arriving within thirty minutes",
+    voice,
+  );
+  const choices = z
+    .array(z.object({ price: z.number(), eta_minutes: z.number() }))
+    .parse(delivery.data.choices);
+  expect(choices.length).toBeGreaterThan(0);
+  expect(choices.every((d) => d.price <= 300 && d.eta_minutes <= 30)).toBe(
+    true,
+  );
+});

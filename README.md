@@ -226,3 +226,4 @@ The [public evaluation report](docs/EVALUATION.md) describes the latest repeat o
 
 Trusted main CI requires the TWIGGY_DATASET_URL Actions secret. The downloader checks HTTPS, size, expected members and pinned hashes before extraction. Keep the URL and archive private. See [evaluation evidence](docs/EVALUATION.md).
 See [controlled Genie checks](docs/EVALUATION.md) for isolated conversations, optional live Gemini probes and separate task and interpretation metrics.
+See [voice verification](docs/VOICE_CHECKS.md) for offline language availability, reviewed transcripts, repeatable synthetic audio and manual microphone checks.

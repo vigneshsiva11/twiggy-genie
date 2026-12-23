@@ -6,7 +6,10 @@ async function open(page: Page, supported = true) {
     // Only the speech boundary is synthetic. Auth, SSE, MCP and the database are real.
     class Recognition {
       static async available() {
-        return "available";
+        return document.body.dataset.pack ?? "available";
+      }
+      static install() {
+        return new Promise<boolean>(() => {});
       }
       get processLocally() {
         return document.body.dataset.local === "yes";
@@ -22,12 +25,18 @@ async function open(page: Page, supported = true) {
         document.body.dataset.language = this.lang;
         this.onstart();
         const error = document.body.dataset.failure;
+        if (error === "nomatch") {
+          (this as unknown as { onnomatch: () => void }).onnomatch();
+          this.stop();
+          return;
+        }
         if (error) {
           this.onerror({ error });
           this.stop();
         }
       }
       stop() {
+        if (document.body.dataset.silentStop) return;
         const results = [[{ transcript: "add D0002", confidence: 0.45 }]];
         this.onresult({ results });
         this.onresult({ results });
@@ -73,7 +82,7 @@ test("denial and offline recognition never send requests", async ({ page }) => {
   for (const [error, notice] of [
     ["not-allowed", "Microphone blocked"],
     ["network", "Speech service offline"],
-    ["no-speech", "Speech unclear"],
+    ["no-speech", "No speech detected. Check your microphone"],
   ]) {
     await page.evaluate((e) => {
       document.body.dataset.failure = e;
@@ -256,4 +265,71 @@ test("offline browser, interrupted capture and silence timeout leave typing avai
   await expect(page.getByText(/Recording timed out/)).toBeVisible();
   await page.getByLabel("Message Genie").fill("View cart");
   await expect(button("Send message")).toBeEnabled();
+});
+
+test("an unresponsive device download releases recording without a silent switch", async ({
+  page,
+}) => {
+  const button = await open(page);
+  await page.clock.install();
+  await page.evaluate(() => {
+    document.body.dataset.pack = "downloadable";
+  });
+  await page.getByLabel("Speech language").selectOption("hi-IN");
+  await button("Download offline language").click();
+  await expect(button("Start recording")).toBeDisabled();
+  await page.clock.fastForward(46000);
+  await expect(button("Start recording")).toBeEnabled();
+  await expect(page.getByText(/download incomplete/i)).toBeVisible();
+});
+test("no match, lost stop and a new draft never submit the old recording", async ({
+  page,
+}) => {
+  const button = await open(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST")
+      sent.push(r.method());
+  });
+  await page.clock.install();
+  await page.evaluate(() => {
+    document.body.dataset.failure = "nomatch";
+  });
+  await button("Start recording").click();
+  await expect(page.getByText(/speech unclear/i)).toBeVisible();
+  await page.evaluate(() => {
+    delete document.body.dataset.failure;
+    document.body.dataset.silentStop = "yes";
+  });
+  await button("Start recording").click();
+  await button("Stop").click();
+  await expect(page.getByText(/Transcribing/)).toBeVisible();
+  await page.clock.fastForward(11000);
+  await expect(page.getByText(/Recording timed out/)).toBeVisible();
+  await page.evaluate(() => {
+    delete document.body.dataset.silentStop;
+  });
+  await button("Start recording").click();
+  await button("Stop").click();
+  await page.getByLabel("Message Genie").fill("wrong quantity ".repeat(35));
+  await page.setViewportSize({ width: 360, height: 410 });
+  await expect(button("Send & listen")).toBeInViewport({ ratio: 1 });
+  await button("Record again").click();
+  await expect(page.getByText(/Listening/)).toBeVisible();
+  await button("Discard").click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue("");
+  expect(sent).toHaveLength(0);
+});
+test("stalled playback stops and releases the microphone", async ({ page }) => {
+  const button = await open(page);
+  await page.clock.install();
+  await button("Start recording").click();
+  await button("Stop").click();
+  await page.getByLabel("Message Genie").fill("Show dosa");
+  await button("Send & listen").click();
+  await expect(button("Stop playback")).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(page.getByText(/Playback timed out/)).toBeVisible();
+  await button("Start recording").click();
+  await expect(page.getByText(/Listening/)).toBeVisible();
 });

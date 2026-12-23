@@ -70,6 +70,15 @@ const speechWords = new Map(
     तीखा: "spicy",
     तीखी: "spicy",
     पनीर: "paneer",
+    पीनट: "peanut",
+    मूंगफली: "peanut",
+    एलर्जी: "allergy",
+    की: "ki",
+    स्पाइसी: "spicy",
+    फूड: "food",
+    वेज: "veg",
+    अंदर: "andar",
+    के: "ke",
     खाना: "food",
     सस्ता: "sasta",
     इससे: "isse",
@@ -109,6 +118,40 @@ export function parseMessage(input: string): Intent | undefined {
     .map((word) => speechWords.get(word) ?? word)
     .join(" ")
     .replace(/\s+/g, " ");
+  // Normalize only complete amounts with explicit context. Never turn an
+  // arbitrary spoken number into a cart quantity or truncate a compound sum.
+  const digits = [
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+  ];
+  const tens = [
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety",
+  ];
+  text = text
+    .replace(
+      /\b(under|below|within|budget(?: of)?|at most|up to) (one|two|three|four|five|six|seven|eight|nine) hundred(?: rupees?)?$/,
+      (_, prefix: string, n: string) =>
+        prefix + " " + (digits.indexOf(n) + 1) * 100,
+    )
+    .replace(
+      /\b(in|under|within|at most|up to|less than) (twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?= (?:minutes?|mins?)\b)/,
+      (_, prefix: string, n: string) =>
+        prefix + " " + (tens.indexOf(n) + 2) * 10,
+    );
   const normalized = text;
   const language: Intent["language"] = hinglish.test(text) ? "hi" : "en";
   const clarify: Intent = { action: "clarify", language };
@@ -126,27 +169,6 @@ export function parseMessage(input: string): Intent | undefined {
     )
   )
     return clarify;
-  // Normalize whole hundreds only as standalone limits. Do not consume
-  // a prefix of a longer spoken amount or turn it into a quantity.
-  const hundreds =
-    /^(under|below|within|budget(?: of)?|at most|up to) (one|two|three|four|five|six|seven|eight|nine) hundred(?: rupees?)?$/.exec(
-      text,
-    );
-  if (hundreds) {
-    const value =
-      [
-        "one",
-        "two",
-        "three",
-        "four",
-        "five",
-        "six",
-        "seven",
-        "eight",
-        "nine",
-      ].indexOf(hundreds[2]) + 1;
-    text = hundreds[1] + " " + value * 100;
-  }
   const prices = [...text.matchAll(pricePattern)];
   if (prices.length > 1) return clarify;
   const budget = prices.length
@@ -261,6 +283,15 @@ export function parseMessage(input: string): Intent | undefined {
         इडली: "idli",
         बिरयानी: "biryani",
         पनीर: "paneer",
+        पीनट: "peanut",
+        मूंगफली: "peanut",
+        एलर्जी: "allergy",
+        की: "ki",
+        स्पाइसी: "spicy",
+        फूड: "food",
+        वेज: "veg",
+        अंदर: "andar",
+        के: "ke",
         पिज़्ज़ा: "pizza",
         पिज्जा: "pizza",
       }),

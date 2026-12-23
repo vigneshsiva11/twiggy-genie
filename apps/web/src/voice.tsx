@@ -6,6 +6,7 @@ interface Recognition {
   processLocally?: boolean;
   onstart: () => void;
   onend: () => void;
+  onnomatch: () => void;
   onerror: (e: { error: string }) => void;
   onresult: (e: {
     results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }>>;
@@ -32,6 +33,8 @@ function failure(error: string) {
         : "Your device appears offline. Reconnect before retrying. Nothing sent.";
     case "language-not-supported":
       return "This language isn’t available in the selected mode. Switch language or type.";
+    case "no-speech":
+      return "No speech detected. Check your microphone and try again or type.";
     case "audio-capture":
       return "No microphone available. Check your input device or type.";
     case "aborted":
@@ -84,11 +87,14 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   async function install() {
     if (!EngineClass?.install) return;
     setInstalling(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ready = await EngineClass.install({
-        langs: [language],
-        processLocally: true,
-      });
+      const ready = await Promise.race([
+        EngineClass.install({ langs: [language], processLocally: true }),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), 45000);
+        }),
+      ]);
       if (ready) device(true);
       report(
         ready
@@ -100,6 +106,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
         "Cannot install the language pack. Check your browser settings or type.",
       );
     } finally {
+      clearTimeout(timer);
       setInstalling(false);
     }
   }
@@ -117,8 +124,12 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   function discard() {
     const current = mic.current;
     mic.current = null;
-    current?.abort();
     change("");
+    try {
+      current?.abort();
+    } catch {
+      /* Already closed by the speech service. */
+    }
   }
   useEffect(() => {
     if (!active) {
@@ -128,7 +139,11 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     return () => {
       const current = mic.current;
       mic.current = null;
-      current?.abort();
+      try {
+        current?.abort();
+      } catch {
+        /* Already closed. */
+      }
       if (audio.current) {
         audio.current = null;
         window.speechSynthesis.cancel();
@@ -170,6 +185,11 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
         mic.current = null;
         change("");
         report(failure(error));
+      };
+      current.onnomatch = () => {
+        if (!valid()) return;
+        discard();
+        report("Speech unclear. Nothing sent. Try again or type.");
       };
       current.onend = () => {
         if (valid()) {
@@ -248,14 +268,26 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   const recording = !!phase;
   useEffect(() => {
     if (!recording) return;
-    const timeout = setTimeout(() => {
-      if (mic.current) {
-        discard();
-        report("Recording timed out. Try again or type.");
-      }
-    }, 30000);
+    const transcribing = phase === "Transcribing…";
+    const timeout = setTimeout(
+      () => {
+        if (mic.current) {
+          discard();
+          report("Recording timed out. Try again or type.");
+        }
+      },
+      transcribing ? 10000 : 30000,
+    );
     return () => clearTimeout(timeout);
-  }, [recording]);
+  }, [recording, phase]);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      silence();
+      report("Playback timed out. Read the reply in chat.");
+    }, 60000);
+    return () => clearTimeout(timer);
+  }, [playing]);
   function controls(blocked: boolean, occupied: boolean) {
     if (draft)
       return (
@@ -271,6 +303,17 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
             }}
           >
             Discard draft
+          </button>
+          <button
+            type="button"
+            disabled={blocked}
+            onClick={() => {
+              clear();
+              setText("");
+              listen();
+            }}
+          >
+            Record again
           </button>
         </div>
       );

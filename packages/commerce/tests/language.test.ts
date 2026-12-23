@@ -93,3 +93,27 @@ it.each([
 ])("clarifies unsupported or ambiguous prices %s", (text) =>
   expect(parseMessage(text)?.action).toBe("clarify"),
 );
+
+it.each(["पीनट एलर्जी है", "मूंगफली की एलर्जी है"])(
+  "preserves Hindi allergen speech %s",
+  (text) => {
+    expect(parseMessage(text)).toMatchObject({
+      action: "restrict",
+      allergens: ["peanut"],
+    });
+  },
+);
+it("parses spoken limits inside discovery without treating numbers as edits", () => {
+  expect(
+    parseMessage("Show vegetarian food under three hundred rupees"),
+  ).toMatchObject({ action: "search", diet: "veg", budget: 300 });
+  expect(
+    parseMessage("Show something arriving within thirty minutes"),
+  ).toMatchObject({ action: "search", filters: { maxEta: 30 } });
+  for (const text of [
+    "Show food within thirty five minutes",
+    "Show vegetarian food under three hundred and ten rupees",
+    "under three hundred fifty rupees",
+  ])
+    expect(parseMessage(text)?.action).toBe("clarify");
+});

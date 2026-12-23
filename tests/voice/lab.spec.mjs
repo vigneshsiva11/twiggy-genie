@@ -3,6 +3,8 @@ import { test, expect } from "@playwright/test";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, appendFileSync, readFileSync, existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import { parseMessage } from "../../apps/server/src/genie/language.ts";
 import { matrix } from "./matrix.mjs";
 
 const mode = process.env.VOICE_MODE;
@@ -23,6 +25,14 @@ test.afterAll(async () => pool.end());
 const output = ".local/voice-results";
 mkdirSync(output, { recursive: true });
 const run = randomUUID();
+console.log("Voice evidence", run);
+const device = process.env.VOICE_DEVICE === "yes";
+const meaning = (text) => {
+  const parsed = parseMessage(text);
+  if (!parsed) return;
+  const intent = { ...parsed, language: undefined };
+  return intent;
+};
 const clean = (text) =>
   text
     .normalize("NFKC")
@@ -74,7 +84,13 @@ async function prepare(page) {
         );
         start.call(this, track);
         void ac.resume();
-        source.start(ac.currentTime + 0.5);
+        // Start only when the speech service has accepted the audio track.
+        // Otherwise the first words can play during service startup.
+        this.addEventListener(
+          "start",
+          () => source.start(ac.currentTime + 0.35),
+          { once: true },
+        );
       };
     }
     if (mode === "text") {
@@ -98,6 +114,11 @@ async function prepare(page) {
       };
     }
   }, mode);
+  await page.route("**/api/**", (route) => {
+    if (new URL(route.request().url()).origin !== "http://127.0.0.1:3188")
+      return route.abort();
+    return route.continue();
+  });
   await page.goto("/");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("New here? Create an account").click();
@@ -151,8 +172,15 @@ for (const id of ids)
     if (mode === "text")
       await new Promise((resolve) => setTimeout(resolve, 3100));
     const button = await prepare(page);
-    if (/^(H|M02|M06)/.test(id))
+    if (/^(H|M02|M06|S01)/.test(id))
       await page.getByLabel("Speech language").selectOption("hi-IN");
+    if (device) {
+      const local = page.getByLabel("On-device recognition");
+      const install = button("Download offline language");
+      await local.or(install).waitFor({ timeout: 10000 });
+      if (await install.isVisible()) await install.click();
+      await local.check({ timeout: 90000 });
+    }
     let step = 0;
     for (const [utterance, operation, quantity] of matrix[id]) {
       step++;
@@ -161,6 +189,7 @@ for (const id of ids)
         id,
         step,
         mode,
+        device,
         utterance,
         operation,
         quantity,
@@ -176,7 +205,11 @@ for (const id of ids)
       let start = Date.now();
       try {
         if (mode === "wav" || mode === "synth") {
-          const file = ".local/voice-samples/" + id + "-" + step + ".wav";
+          const directory =
+            mode === "synth" && process.env.VOICE_GENERATED === "yes"
+              ? ".local/voice-generated/"
+              : ".local/voice-samples/";
+          const file = directory + id + "-" + step + ".wav";
           if (!existsSync(file)) throw Error("No clip");
           const audio = readFileSync(file);
           if (
@@ -240,7 +273,20 @@ for (const id of ids)
         const actual = await draft.inputValue();
         row.recognized = redact(actual);
         row.exact = mode === "text" ? null : clean(actual) === clean(utterance);
-        if (mode !== "live" && clean(actual) !== clean(utterance))
+        // Only admit equivalent, fully parsed reads or tighter restrictions.
+        // Never loosen review for edits, negations, consent or a generic clarification.
+        const expected = meaning(utterance);
+        const equivalent =
+          expected &&
+          ["search", "cart", "track", "restrict"].includes(expected.action) &&
+          !expected.operation &&
+          isDeepStrictEqual(expected, meaning(actual));
+        row.meaning = mode === "text" ? null : row.exact || Boolean(equivalent);
+        if (
+          mode !== "live" &&
+          clean(actual) !== clean(utterance) &&
+          !equivalent
+        )
           throw Error("Review mismatch");
         const response = page.waitForResponse(
           (r) =>
@@ -274,7 +320,7 @@ for (const id of ids)
         await page
           .waitForFunction(
             () =>
-              ["end", "error", "simulated"].includes(
+              ["start", "end", "error", "simulated"].includes(
                 document.body.dataset.playback,
               ),
             undefined,
@@ -284,6 +330,12 @@ for (const id of ids)
         row.playback = await page.evaluate(
           () => document.body.dataset.playback || "unobserved",
         );
+        if (
+          mode !== "live" &&
+          row.playback === "start" &&
+          (await button("Stop playback").isVisible())
+        )
+          await button("Stop playback").click();
         if (!row.completion) throw Error("Outcome mismatch");
       } catch (e) {
         row.failure ??= [
