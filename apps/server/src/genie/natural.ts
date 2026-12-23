@@ -43,6 +43,12 @@ export function conversational(
     )
     .replace(/(?: instead| please)+$/, "");
   if (
+    /^(?:what(?:'s| is) (?:my |the )?(?:cart )?total|how much is (?:my |the )?cart|(?:mera )?total kitna hai)$/.test(
+      clean,
+    )
+  )
+    return { action: "cart", language };
+  if (
     /^(?:undo|cancel|revert) (?:that |my |the )?last (?:change|edit|addition)$/.test(
       clean,
     )

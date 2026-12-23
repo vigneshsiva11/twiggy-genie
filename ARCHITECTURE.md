@@ -98,3 +98,7 @@ The private evaluation enters through authenticated Express routes using Superte
 All eight tools expose input and output JSON schemas. Successful results preserve the same JSON in structuredContent and the text payload. The official SDK checks the declared success schema. Tool errors remain tagged with isError. The local conversational interpreter can decrement a known quantity or remove a previous item when the last edit belongs to the same cart version. Commerce still validates the mutation. The opt-in model probe is independent of the private organizer evaluation.
 
 When PostgreSQL disconnects an idle client, pg removes it from the pool. The pool error listener emits only a fixed event name. Later checkouts can reconnect. Active transactions are never replayed by this listener.
+
+## M6A discovery and follow-ups
+
+The shared search service ranks exact and partial dish-name matches ahead of restaurant and cuisine matches after eligibility filters and before pagination. Genie keeps direct matches when present and labels an indirect result set. It stores the displayed sequence before accepting ordinals. Cart totals use authenticated view_cart. The provider remains limited to classification, with one bounded transient retry before tool dispatch.

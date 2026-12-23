@@ -96,15 +96,21 @@ async function discover(ctx: Context) {
       }),
     )
     .parse(result.items);
-  state.candidates = groups
-    .flatMap((group) =>
-      group.dishes.map((item) => ({
-        ...item,
-        restaurant_name: group.name,
-        city: group.city,
-      })),
-    )
-    .slice(0, 10);
+  const matches = groups.flatMap((group) =>
+    group.dishes.map((item) => ({
+      ...item,
+      restaurant_name: group.name,
+      city: group.city,
+    })),
+  );
+  // A venue may carry the dish name in its brand. Show direct matches
+  // before assigning ordinals, retaining venue discovery for venue queries.
+  const direct = q
+    ? matches.filter((item) =>
+        item.name.toLowerCase().includes(q.toLowerCase()),
+      )
+    : [];
+  state.candidates = (direct.length ? direct : matches).slice(0, 10);
   state.query = q;
   delete state.focus;
   delete state.replacementFor;
@@ -130,13 +136,28 @@ async function search(ctx: Context) {
     });
     return;
   }
-  const text = choices.length
-    ? say(ctx, "Choose a dish by number or ID.", "Number ya ID se dish chuno.")
-    : say(
+  const query = ctx.state.query?.toLowerCase();
+  const indirect =
+    query &&
+    choices.length &&
+    !choices.some((d) => d.name.toLowerCase().includes(query));
+  const text = indirect
+    ? say(
         ctx,
-        "No eligible matches. Which preference should I change? Your diet and allergies stay in place.",
-        "Koi match nahi mila. Kaunsi preference badlein? Diet aur allergy rules rahenge.",
-      );
+        "Only the restaurant or cuisine matched. Choose a dish by number or ID.",
+        "Sirf restaurant ya cuisine match hua. Number ya ID se dish chuno.",
+      )
+    : choices.length
+      ? say(
+          ctx,
+          "Choose a dish by number or ID.",
+          "Number ya ID se dish chuno.",
+        )
+      : say(
+          ctx,
+          "No eligible matches. Which preference should I change? Your diet and allergies stay in place.",
+          "Koi match nahi mila. Kaunsi preference badlein? Diet aur allergy rules rahenge.",
+        );
   ctx.emit({ type: "message_completed", text, data: { choices } });
 }
 function reportCart(

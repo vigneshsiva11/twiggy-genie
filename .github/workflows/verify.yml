@@ -56,6 +56,9 @@ jobs:
       - name: Synthetic security
         id: security
         run: pnpm test:security
+      - name: Controlled Genie conversations without external inference
+        id: journeys
+        run: node --import tsx evaluation/controlled.mjs --local
       - name: Browser ordering on isolated synthetic PostgreSQL
         id: browser
         env:
@@ -87,6 +90,7 @@ jobs:
             echo '### Verification by catalog'
             echo '- Unit tests — ${{ steps.units.outcome }}'
             echo '- Web tests — ${{ steps.web.outcome }}'
+            echo '- Controlled local conversations — ${{ steps.journeys.outcome }}'
             echo '- Chrome ordering — ${{ steps.browser.outcome }}'
             echo '- Synthetic integration — ${{ steps.integration.outcome }}'
             echo '- Synthetic security — ${{ steps.security.outcome }}'

@@ -823,3 +823,84 @@ it("uses latest cart version for conversational decrement and previous item remo
     "clarification_required",
   );
 });
+
+it("ranks actual dish names above venue-only matches before ordinal selection", async () => {
+  const { send, cart } = await chat();
+  const result = await send("Show dosa");
+  const choices = z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        restaurant_name: z.string(),
+      }),
+    )
+    .parse(result.data.choices);
+  const direct = choices.filter((d) => /dosa/i.test(d.name));
+  const venue = choices.filter(
+    (d) => !/dosa/i.test(d.name) && /dosa/i.test(d.restaurant_name),
+  );
+  expect(direct.length).toBeGreaterThan(1);
+  expect(venue.length).toBe(0);
+  expect(direct.length).toBe(choices.length);
+  await send("Pehla wala add karo", { source: "voice" });
+  expect((await cart()).items[0].id).toBe(choices[0].id);
+  await send("Make it two");
+  await send("Actually remove one");
+  expect((await cart()).items[0].quantity).toBe(1);
+  expect((await send("What is my total?")).data.total_rupees).toBe(
+    (await cart()).total_rupees,
+  );
+});
+
+it("recovers from a Gemini deadline without losing displayed choices or repeating an edit", async () => {
+  const { send, cart } = await chat();
+  const menu = await send("Show dosa");
+  const first = z
+    .array(z.object({ id: z.string() }))
+    .parse(menu.data.choices)[0];
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const clock = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockImplementation((ms) =>
+      ms === 20000
+        ? AbortSignal.abort(new DOMException("Timeout", "TimeoutError"))
+        : timeout(ms),
+    );
+  const generate = vi.fn(async (_url: unknown, init: RequestInit) => {
+    init.signal?.throwIfAborted();
+    return Response.json({});
+  });
+  vi.stubGlobal("fetch", generate);
+  try {
+    const result = await send("I'm craving some upma today");
+    expect(result.data.code).toBe("MODEL_TIMEOUT");
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.events.some((e) => e.type === "tool_started")).toBe(false);
+  } finally {
+    clock.mockRestore();
+  }
+  expect((await cart()).items).toEqual([]);
+  await send("Add the first one");
+  expect((await cart()).items).toMatchObject([{ id: first.id, quantity: 1 }]);
+});
+
+it("keeps English and Hinglish cart totals local without authorizing checkout", async () => {
+  const { send, cart } = await chat();
+  await send("Add D0001");
+  const generate = vi.fn();
+  vi.stubGlobal("fetch", generate);
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  for (const phrase of [
+    "What is my total?",
+    "Mera total kitna hai",
+    "How much is my cart?",
+  ]) {
+    expect((await send(phrase)).data.total_rupees).toBe(343);
+  }
+  expect(generate).not.toHaveBeenCalled();
+  expect((await cart()).items[0].quantity).toBe(1);
+});

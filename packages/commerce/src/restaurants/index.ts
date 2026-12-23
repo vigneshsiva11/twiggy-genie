@@ -122,11 +122,15 @@ export async function search(
         );
         const relevance = !q
           ? 0
-          : terms.includes(q)
-            ? 2
-            : terms.some((t) => t.includes(q))
-              ? 1
-              : -1;
+          : dish.name.toLowerCase() === q
+            ? 4
+            : dish.name.toLowerCase().includes(q)
+              ? 3
+              : terms.includes(q)
+                ? 2
+                : terms.some((t) => t.includes(q))
+                  ? 1
+                  : -1;
         if (relevance < 0) continue;
         const [latitude, longitude] =
           centers[restaurant.city as keyof typeof centers];
