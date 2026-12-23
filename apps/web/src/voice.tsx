@@ -3,6 +3,7 @@ import { Mic, Square, VolumeX } from "lucide-react";
 
 interface Recognition {
   lang: string;
+  continuous?: boolean;
   processLocally?: boolean;
   onsoundstart?: () => void;
   onspeechstart?: () => void;
@@ -56,6 +57,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   const mic = useRef<Recognition | null>(null);
   const audio = useRef<SpeechSynthesisUtterance | null>(null);
   const [language, choose] = useState("en-IN");
+  const [longRequest, setLongRequest] = useState(false);
   const [phase, change] = useState("");
   const [notice, report] = useState("");
   const [uncertain, flag] = useState(false);
@@ -177,6 +179,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       const current = new EngineClass();
       mic.current = current;
       current.lang = language;
+      if (longRequest) current.continuous = true;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
       // Browser sound events are hints only. Never retain audio or auto-send.
@@ -206,32 +209,30 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
         discard();
         report("Speech unclear. Nothing sent. Try again or type.");
       };
-      current.onend = () => {
-        if (valid()) {
-          mic.current = null;
-          change("");
-          report(noResult());
-        }
-      };
-      current.onresult = ({ results }) => {
+      // Continuous recognition returns the cumulative result list on each
+      // callback. Keep just the latest snapshot, scoped to this recording.
+      let text = "";
+      let lowConfidence = false;
+      const finish = () => {
         if (!valid()) return;
-        const text = Array.from(results, (r) => r[0]?.transcript ?? "")
-          .join(" ")
-          .trim();
         mic.current = null;
         change("");
-        if (!text || text.length > 600) {
-          report("Try a shorter, clearer request.");
-          return;
-        }
-        flag(
-          Array.from(results).some(
-            (r) =>
-              typeof r[0]?.confidence === "number" && r[0].confidence < 0.75,
-          ),
-        );
+        if (!text) return report(noResult());
+        if (text.length > 600) return report("Try a shorter, clearer request.");
+        flag(lowConfidence);
         setText(text);
         review(true);
+      };
+      current.onend = finish;
+      current.onresult = ({ results }) => {
+        if (!valid()) return;
+        text = Array.from(results, (r) => r[0]?.transcript.trim() ?? "")
+          .filter(Boolean)
+          .join(" ");
+        lowConfidence = Array.from(results).some(
+          (r) => typeof r[0]?.confidence === "number" && r[0].confidence < 0.75,
+        );
+        if (!longRequest) finish();
       };
       current.start();
     } catch {
@@ -280,21 +281,32 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     review(false);
     report("");
   }
+  function stopRecording() {
+    change("Transcribing…");
+    try {
+      mic.current?.stop();
+    } catch {
+      discard();
+      report("Recording stopped. Try again or type.");
+    }
+  }
   const recording = !!phase;
   useEffect(() => {
     if (!recording) return;
     const transcribing = phase === "Transcribing…";
+    const longCapture = longRequest && phase === "Listening…";
     const timeout = setTimeout(
       () => {
         if (mic.current) {
+          if (longCapture) return stopRecording();
           discard();
           report("Recording timed out. Try again or type.");
         }
       },
-      transcribing ? 10000 : 30000,
+      transcribing ? 10000 : longCapture ? 50000 : 30000,
     );
     return () => clearTimeout(timeout);
-  }, [recording, phase]);
+  }, [recording, phase, longRequest]);
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => {
@@ -308,7 +320,9 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       return (
         <div className="voice review-bar">
           <strong role="status">
-            Voice draft{uncertain ? " · Low confidence. Check every word." : ""}
+            Voice draft
+            {longRequest && !uncertain ? " · Check for missing words." : ""}
+            {uncertain ? " · Low confidence. Check every word." : ""}
           </strong>
           <button
             type="button"
@@ -396,15 +410,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      change("Transcribing…");
-                      try {
-                        mic.current?.stop();
-                      } catch {
-                        discard();
-                        report("Recording stopped. Try again or type.");
-                      }
-                    }}
+                    onClick={stopRecording}
                     disabled={phase === "Transcribing…"}
                   >
                     <Square size={14} /> Stop
@@ -421,6 +427,16 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
                 >
                   Start recording
                 </button>
+              )}
+              {!recording && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={longRequest}
+                    onChange={(e) => setLongRequest(e.target.checked)}
+                  />
+                  Long request (50s)
+                </label>
               )}
               <label>
                 <input
@@ -452,7 +468,11 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
           </button>
         )}
         <small role="status">
-          {phase || notice || (blocked && enabled ? "Waiting for Genie…" : "")}
+          {longRequest && phase === "Listening…"
+            ? "Listening… Press Stop when finished."
+            : phase ||
+              notice ||
+              (blocked && enabled ? "Waiting for Genie…" : "")}
         </small>
       </div>
     );

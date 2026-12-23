@@ -105,3 +105,11 @@ Browser sound or speech events before a no-result end now prompt a language chec
 
 A targeted M6B recheck used generated clips E02, E03, E04, H02, H06, M01, M02, S01, S03 and S08. All ten first turns yielded drafts. Three matched exactly and five preserved meaning. Only those five were submitted and all five met interpretation and database expectations, started playback and placed zero orders. English completed 3/3, Hinglish 1/2, multi-turn 0/2 and safety 1/3. The other five stopped at review. Recognition p95 was 5,689 ms. These cases are a subset and cannot establish human accuracy or a trend across all 40 cases.
 The separate text controls M01, M02, M03, M08, M10, S01, S03 and S08 completed 22/22 turns in eight scenarios with zero orders. These bypass recognition.
+
+### Multi-sentence microphone review
+
+For requests with pauses, select **Long request (50s)** before starting and press Stop at the end. Chrome can end recognition earlier. Review every clause in the editable draft, especially later exclusions, amounts and corrections. Discard a partial request or correct it before sending. The browser may process sound online. No voice approval replaces trusted checkout.
+
+The previous short mode finalized the first result. A human trial repeatedly lost the end of a multi-constraint request. Long mode now uses the latest cumulative recognition result and waits for the end event before showing one draft. No automatic restarts or submissions. A missing browser end event is bounded by the transcription timeout. The short mode remains the default.
+
+For acceptance, report first-take recognition, reviewed submissions, provider attribution, tool execution, saved cart changes and audible replies separately. Public tool traces omit arguments. Never infer Gemini success just from a completed search or use typed controls as human speech evidence.

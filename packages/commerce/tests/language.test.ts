@@ -117,3 +117,21 @@ it("parses spoken limits inside discovery without treating numbers as edits", ()
   ])
     expect(parseMessage(text)?.action).toBe("clarify");
 });
+
+it.each([
+  "under four hundred rupees including delivery charges",
+  "under Rs 400 included in delivery",
+])("separates a spoken scheduling preamble from dish search %s", (amount) => {
+  expect(
+    parseMessage(
+      "I have a little time before my next class. Could you show me vegetarian North Indian dishes, preferably paneer, that can get here within thirty minutes and cost " +
+        amount,
+    ),
+  ).toMatchObject({
+    action: "search",
+    query: "paneer",
+    diet: "veg",
+    budget: 400,
+    filters: { maxEta: 30, cuisine: "north indian" },
+  });
+});

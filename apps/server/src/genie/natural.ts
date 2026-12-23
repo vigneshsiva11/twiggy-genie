@@ -183,7 +183,21 @@ export function conversational(
     return clarify;
   const filters: NonNullable<Intent["filters"]> = {};
   const intent: Intent = { action: "search", language, filters };
+  // Strip scheduling context only in discovery, after the mutation and
+  // negation guards. Never drop arbitrary words before a request.
   let q = clean
+    .replace(
+      /^i have (?:a )?little time before (?:my |the )?(?:next )?(?:meeting|class|appointment|call)[.,]? (?=(?:(?:could|can|would) you )?(?:show|find|suggest|recommend) )/,
+      "",
+    )
+    .replace(/^(?:could|can|would) you /, "")
+    .replace(
+      /\b(?:including|included in) delivery(?: (?:charges?|fees?))?$/,
+      "",
+    )
+    .replace(/\b(?:get here|preferably|costs?)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
     .replace(/^only (?=restaurants? )/, "")
     .replace(/^anything /, "")
     .replace(/^can it arrive /, "arrive ")

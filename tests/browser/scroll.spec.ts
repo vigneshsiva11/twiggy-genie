@@ -41,6 +41,8 @@ test("history follows only near the end, including during keyboard resize", asyn
     [390, 844],
     [360, 640],
     [360, 390],
+    [360, 640],
+    [360, 390],
   ]) {
     await input.focus();
     await page.setViewportSize({ width, height });

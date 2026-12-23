@@ -143,7 +143,7 @@ export function parseMessage(input: string): Intent | undefined {
   ];
   text = text
     .replace(
-      /\b(under|below|within|budget(?: of)?|at most|up to) (one|two|three|four|five|six|seven|eight|nine) hundred(?: rupees?)?$/,
+      /\b(under|below|within|budget(?: of)?|at most|up to) (one|two|three|four|five|six|seven|eight|nine) hundred(?: rupees?)?(?=$| (?:including|included in) delivery(?: (?:charges?|fees?))?$)/,
       (_, prefix: string, n: string) =>
         prefix + " " + (digits.indexOf(n) + 1) * 100,
     )

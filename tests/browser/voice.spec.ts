@@ -18,12 +18,16 @@ async function open(page: Page, supported = true) {
         document.body.dataset.local = value ? "yes" : "no";
       }
       lang = "";
+      continuous = false;
+      onend!: () => void;
       onstart!: () => void;
       onresult!: (e: unknown) => void;
       onerror!: (e: unknown) => void;
       start() {
         document.body.dataset.language = this.lang;
         this.onstart();
+        if (this.continuous)
+          this.onresult({ results: [[{ transcript: "Show dosa" }]] });
         const error = document.body.dataset.failure;
         if (error === "sound") {
           (this as unknown as { onsoundstart: () => void }).onsoundstart();
@@ -43,6 +47,16 @@ async function open(page: Page, supported = true) {
       }
       stop() {
         if (document.body.dataset.silentStop) return;
+        if (this.continuous) {
+          this.onresult({
+            results: [
+              [{ transcript: "Show dosa" }],
+              [{ transcript: " without peanuts" }],
+            ],
+          });
+          this.onend();
+          return;
+        }
         const results = [[{ transcript: "add D0002", confidence: 0.45 }]];
         this.onresult({ results });
         this.onresult({ results });
@@ -165,6 +179,19 @@ test("mobile recording can be discarded before submission", async ({
   await button("Stop").click();
   await button("Discard draft").click();
   await expect(button("Send message")).toBeDisabled();
+  await test.step("long requests retain late exclusions and wait for review", async () => {
+    const input = page.getByLabel("Message Genie");
+    await page.getByLabel("Long request").check();
+    await button("Start recording").click();
+    await expect(input).toHaveValue("");
+    await button("Discard").click();
+    await expect(input).toHaveValue("");
+    await button("Start recording").click();
+    await button("Stop").click();
+    await expect(input).toHaveValue("Show dosa without peanuts");
+    await expect(button("Send & listen")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".turn")).toHaveCount(0);
+  });
 });
 
 test("voice review and send are visible together on short and narrow screens", async ({

@@ -405,7 +405,16 @@ function Workspace({
       setShowLatest(false);
       return;
     }
+    let height = el.clientHeight;
+    let width = el.clientWidth;
     const readPosition = () => {
+      // A resize can clamp scrollTop before ResizeObserver runs. Ignore
+      // that layout-generated event until the new dimensions are applied.
+      if (
+        following.current &&
+        (height !== el.clientHeight || width !== el.clientWidth)
+      )
+        return;
       following.current =
         el.scrollHeight - el.clientHeight - el.scrollTop <= 48;
       setShowLatest(!following.current);
@@ -413,6 +422,8 @@ function Workspace({
     jump();
     el.addEventListener("scroll", readPosition, { passive: true });
     const observer = new ResizeObserver(() => {
+      height = el.clientHeight;
+      width = el.clientWidth;
       if (following.current) el.scrollTop = el.scrollHeight;
       else readPosition();
     });
