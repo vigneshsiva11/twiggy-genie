@@ -4,6 +4,8 @@ import { Mic, Square, VolumeX } from "lucide-react";
 interface Recognition {
   lang: string;
   processLocally?: boolean;
+  onsoundstart?: () => void;
+  onspeechstart?: () => void;
   onstart: () => void;
   onend: () => void;
   onnomatch: () => void;
@@ -177,14 +179,27 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       current.lang = language;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
+      // Browser sound events are hints only. Never retain audio or auto-send.
+      let heardSound = false;
+      current.onsoundstart = current.onspeechstart = () => {
+        heardSound = true;
+      };
+      function noResult() {
+        return heardSound
+          ? "Sound detected but no transcript. Check the language and try again or type."
+          : failure("no-speech");
+      }
       current.onstart = () => {
-        if (valid()) change("Listening…");
+        if (valid())
+          change((previous) =>
+            previous === "Waiting for microphone…" ? "Listening…" : previous,
+          );
       };
       current.onerror = ({ error }) => {
         if (!valid()) return;
         mic.current = null;
         change("");
-        report(failure(error));
+        report(error === "no-speech" ? noResult() : failure(error));
       };
       current.onnomatch = () => {
         if (!valid()) return;
@@ -195,7 +210,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
         if (valid()) {
           mic.current = null;
           change("");
-          report("No speech received. Try again or type.");
+          report(noResult());
         }
       };
       current.onresult = ({ results }) => {

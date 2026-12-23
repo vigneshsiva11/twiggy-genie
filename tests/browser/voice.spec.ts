@@ -25,6 +25,12 @@ async function open(page: Page, supported = true) {
         document.body.dataset.language = this.lang;
         this.onstart();
         const error = document.body.dataset.failure;
+        if (error === "sound") {
+          (this as unknown as { onsoundstart: () => void }).onsoundstart();
+          this.onerror({ error: "no-speech" });
+          this.stop();
+          return;
+        }
         if (error === "nomatch") {
           (this as unknown as { onnomatch: () => void }).onnomatch();
           this.stop();
@@ -82,6 +88,7 @@ test("denial and offline recognition never send requests", async ({ page }) => {
   for (const [error, notice] of [
     ["not-allowed", "Microphone blocked"],
     ["network", "Speech service offline"],
+    ["sound", "Sound detected but no transcript"],
     ["no-speech", "No speech detected. Check your microphone"],
   ]) {
     await page.evaluate((e) => {

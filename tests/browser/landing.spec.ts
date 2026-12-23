@@ -29,8 +29,8 @@ for (const [width, height] of [
     await expect(page.getByLabel("Email")).toBeVisible();
     await button("← Back to home").click();
     const prompts = page.locator(".ideas button");
-    await expect(prompts).toHaveCount(4);
-    for (let n = 0; n < 3; n++) {
+    await expect(prompts).toHaveCount(5);
+    for (let n = 0; n < 4; n++) {
       const text = await prompts.nth(n).innerText();
       await prompts.nth(n).click();
       await expect(page.locator(".draft-note")).toContainText(text);

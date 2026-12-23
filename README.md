@@ -227,3 +227,7 @@ The [public evaluation report](docs/EVALUATION.md) describes the latest repeat o
 Trusted main CI requires the TWIGGY_DATASET_URL Actions secret. The downloader checks HTTPS, size, expected members and pinned hashes before extraction. Keep the URL and archive private. See [evaluation evidence](docs/EVALUATION.md).
 See [controlled Genie checks](docs/EVALUATION.md) for isolated conversations, optional live Gemini probes and separate task and interpretation metrics.
 See [voice verification](docs/VOICE_CHECKS.md) for offline language availability, reviewed transcripts, repeatable synthetic audio and manual microphone checks.
+
+### Chat and speech review
+
+Choose Start Ordering or select an example and sign in. Examples open as editable drafts. Scroll up to read older results while Genie works, then use Jump to latest to resume following replies. Open Voice and choose the language before recording. Check the dish, quantity, restrictions and price limit before sending. If the browser hears sound without returning words, check the language or type the request. Checkout still requires separate typed approval.

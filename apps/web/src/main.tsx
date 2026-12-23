@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Sparkles,
@@ -8,6 +8,7 @@ import {
   LogOut,
   MessageCircle,
   ArrowUp,
+  ArrowDown,
   MapPin,
   Plus,
   Minus,
@@ -74,6 +75,7 @@ const examples = [
   ["Find spicy vegetarian food under ₹300.", Flame],
   ["Show Jain-friendly meals.", Leaf],
   ["Find food without peanuts.", WheatOff],
+  ["Veg biryani dikhao", MessageCircle],
   ["Show food arriving within 30 minutes.", Clock3],
 ] as const;
 
@@ -93,16 +95,16 @@ function Landing({
       <section className="hero">
         <div>
           <div className="tag">
-            <Sparkles size={16} /> YOUR FOOD ASSISTANT
+            <Sparkles size={16} /> CONVERSATIONAL ORDERING
           </div>
           <h1>
-            What sounds
+            Your next meal,
             <br />
-            <em>good today?</em>
+            <em>in your words.</em>
           </h1>
           <p>
-            Tell Genie what you’re craving in English or Hinglish. Get menu
-            picks that fit your preferences and budget.
+            Speak or type in English or Hinglish. Genie finds dishes that fit
+            your diet and budget. You review every order.
           </p>
           <button className="primary" onClick={() => enter(false)}>
             Start Ordering <ArrowRight size={20} />
@@ -117,7 +119,7 @@ function Landing({
         />
       </section>
       <section className="ideas" aria-labelledby="ideas-title">
-        <h2 id="ideas-title">Try asking Genie</h2>
+        <h2 id="ideas-title">Try a request</h2>
         <div>
           {examples.map(([prompt, Icon]) => (
             <button key={prompt} onClick={() => enter(false, prompt)}>
@@ -178,7 +180,7 @@ function App() {
       <section className="art">
         <Brand />
         <div>
-          <div className="tag">YOUR FOOD ASSISTANT</div>
+          <div className="tag">CONVERSATIONAL ORDERING</div>
           <h1>
             Good food,
             <br />
@@ -331,8 +333,17 @@ function Workspace({
     };
   }, []);
   const [results, show] = useState<Restaurant[]>();
-  const bottom = useRef<HTMLDivElement>(null),
-    live = useRef(true),
+  const history = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  function jump() {
+    const el = history.current;
+    if (!el) return;
+    following.current = true;
+    el.scrollTop = el.scrollHeight;
+    setShowLatest(false);
+  }
+  const live = useRef(true),
     lock = useRef(false),
     active = useRef<AbortController | null>(null),
     seq = useRef(0);
@@ -382,15 +393,36 @@ function Workspace({
     if (panel) dialog.current?.showModal();
     else dialog.current?.close();
   }, [panel]);
-  useEffect(() => {
-    if (tab === "Chat" && lines.length) {
-      const last =
-        bottom.current?.parentElement?.querySelector(".turn:last-of-type");
-      if (!busy && lines.at(-1)?.choices?.length)
-        last?.scrollIntoView({ block: "start" });
-      else bottom.current?.scrollIntoView({ block: "end" });
+  // Only the history owns vertical conversation scrolling. Track the reader's
+  // position before new content arrives, including asynchronous tool events.
+  const hasTurns = lines.length > 0 || !!retry;
+  useLayoutEffect(() => {
+    const el = history.current;
+    if (!el) return;
+    if (tab !== "Chat" || !hasTurns) {
+      el.scrollTop = 0;
+      following.current = true;
+      setShowLatest(false);
+      return;
     }
-  }, [lines, tab, tools, snap?.conversation.state.pending?.step]);
+    const readPosition = () => {
+      following.current =
+        el.scrollHeight - el.clientHeight - el.scrollTop <= 48;
+      setShowLatest(!following.current);
+    };
+    jump();
+    el.addEventListener("scroll", readPosition, { passive: true });
+    const observer = new ResizeObserver(() => {
+      if (following.current) el.scrollTop = el.scrollHeight;
+      else readPosition();
+    });
+    observer.observe(el);
+    observer.observe(el.firstElementChild!);
+    return () => {
+      el.removeEventListener("scroll", readPosition);
+      observer.disconnect();
+    };
+  }, [tab, hasTurns]);
   async function run(job: () => Promise<void>) {
     if (lock.current) return false;
     lock.current = true;
@@ -716,197 +748,220 @@ function Workspace({
             </button>
           </div>
         )}
-        <div className="scroll">
-          <div className="content">
-            {tab === "Profile" ? (
-              <fieldset disabled={blocked}>
-                <Settings profile={profile} addresses={addresses} save={save} />
-              </fieldset>
-            ) : tab === "Explore" ? (
-              <div className="stack">
-                <h2>Explore restaurants</h2>
-                <form
-                  className="row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const params = new URLSearchParams();
-                    new FormData(e.currentTarget).forEach((v, k) => {
-                      if (String(v).trim()) params.set(k, String(v).trim());
-                    });
-                    void run(async () => {
-                      show(undefined);
-                      show(
-                        (
-                          await api<{ items: Restaurant[] }>(
-                            "restaurants?" + params,
-                            token,
-                          )
-                        ).items,
-                      );
-                    });
-                  }}
-                >
-                  <input
-                    name="q"
-                    aria-label="Dish or restaurant"
-                    placeholder="Dish or restaurant"
+        <div className="history">
+          <div
+            ref={history}
+            className="scroll"
+            role="region"
+            aria-label={
+              tab === "Chat" ? "Conversation history" : tab + " content"
+            }
+            tabIndex={0}
+          >
+            <div className="content">
+              {tab === "Profile" ? (
+                <fieldset disabled={blocked}>
+                  <Settings
+                    profile={profile}
+                    addresses={addresses}
+                    save={save}
                   />
-                  <select
-                    name="city"
-                    aria-label="Filter city"
-                    defaultValue={address?.city ?? ""}
-                  >
-                    <option value="">All cities</option>
-                    {[
-                      "Bengaluru",
-                      "Mumbai",
-                      "Delhi",
-                      "Hyderabad",
-                      "Chennai",
-                      "Pune",
-                    ].map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                  <button className="primary" disabled={busy}>
-                    Search
-                  </button>
-                </form>
-                {results?.length === 0 && <p>No eligible matches.</p>}
-                {results?.map((r) => (
-                  <article key={r.id} className="paper">
-                    <h3>{r.name}</h3>
-                    <small>
-                      {r.city} · {r.cuisine} · {r.eta_minutes} min
-                    </small>
-                    {r.dishes.map((d, i) => choice(d, i))}
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <>
-                {!lines.length && (
-                  <div className="welcome">
-                    <div className="tag">
-                      <Sparkles size={15} /> ASK GENIE
-                    </div>
-                    <h1>
-                      What are you
-                      <br />
-                      <em>craving today?</em>
-                    </h1>
-                    <p>
-                      Tell me in English or Hinglish. I’ll check the menu and
-                      your preferences.
-                    </p>
-                    <div className="prompts">
-                      {[
-                        "Show dosa",
-                        "Veg biryani dikhao",
-                        "Show idli under ₹300",
-                      ].map((x) => (
-                        <button
-                          disabled={blocked}
-                          key={x}
-                          onClick={() => send(x)}
-                        >
-                          <Utensils size={17} />
-                          {x}
-                          <ArrowRight size={17} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {lines.map((l) => (
-                  <article key={l.id} className="turn">
-                    <div className="mine">{l.text}</div>
-                    {l.reply && l.tools.length > 0 && (
-                      <small className="trace" aria-label="Tool activity">
-                        {l.tools.map((x, i) => (
-                          <span key={i} style={{ display: "block" }}>
-                            {x.replaceAll("_", " ")}
-                          </span>
-                        ))}
-                      </small>
-                    )}
-                    {l.reply && (
-                      <div className="answer">
-                        <b>Genie</b>
-                        <p>{l.reply}</p>
-                        {l.choices?.map((d, i) =>
-                          choice(d, i, l.id === lines.at(-1)?.id),
-                        )}
-                      </div>
-                    )}
-                  </article>
-                ))}
-                {busy && (
-                  <p className="working" role="status">
-                    {tools.length
-                      ? tools.join(" · ").replaceAll("_", " ")
-                      : "Working…"}
-                  </p>
-                )}
-                {retry && !busy && (
-                  <div className="paper stack">
-                    <p>
-                      Response incomplete. Check your cart before retrying this
-                      exact message.
-                    </p>
-                    <button onClick={() => send(retry.text, undefined, retry)}>
-                      Retry same message
-                    </button>
-                  </div>
-                )}
-                {pending && !blocked && (
+                </fieldset>
+              ) : tab === "Explore" ? (
+                <div className="stack">
+                  <h2>Explore restaurants</h2>
                   <form
-                    className="paper stack"
-                    key={pending.confirmationId + pending.step}
+                    className="row"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      const value = String(
-                        new FormData(e.currentTarget).get("approval"),
-                      );
-                      if (value === pending.instruction)
-                        send(value, pending.confirmationId);
-                      else tell("Type the exact instruction to approve.");
+                      const params = new URLSearchParams();
+                      new FormData(e.currentTarget).forEach((v, k) => {
+                        if (String(v).trim()) params.set(k, String(v).trim());
+                      });
+                      void run(async () => {
+                        show(undefined);
+                        show(
+                          (
+                            await api<{ items: Restaurant[] }>(
+                              "restaurants?" + params,
+                              token,
+                            )
+                          ).items,
+                        );
+                      });
                     }}
                   >
-                    <h3>
-                      <ShieldCheck /> Review order · ₹{pending.total}
-                    </h3>
-                    {cart.items.map((d) => (
-                      <div key={d.id}>
-                        {d.quantity} × {d.name} · ₹{d.quantity * d.price}
-                      </div>
-                    ))}
-                    <p>
-                      {address?.address_line}, {address?.city}
-                    </p>
-                    <small>
-                      Simulated order · Expires{" "}
-                      {new Date(pending.expiresAt).toLocaleTimeString()}
-                    </small>
-                    {pending.total !== cart.total_rupees ||
-                    !address ||
-                    Date.parse(pending.expiresAt) <= Date.now() ? (
-                      <p>Request a fresh preview.</p>
-                    ) : (
-                      <>
-                        <label>
-                          Type exactly “{pending.instruction}” to approve
-                          <input required autoComplete="off" name="approval" />
-                        </label>
-                        <button className="primary">Submit approval</button>
-                      </>
-                    )}
+                    <input
+                      name="q"
+                      aria-label="Dish or restaurant"
+                      placeholder="Dish or restaurant"
+                    />
+                    <select
+                      name="city"
+                      aria-label="Filter city"
+                      defaultValue={address?.city ?? ""}
+                    >
+                      <option value="">All cities</option>
+                      {[
+                        "Bengaluru",
+                        "Mumbai",
+                        "Delhi",
+                        "Hyderabad",
+                        "Chennai",
+                        "Pune",
+                      ].map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                    <button className="primary" disabled={busy}>
+                      Search
+                    </button>
                   </form>
-                )}
-                <div ref={bottom} />
-              </>
-            )}
+                  {results?.length === 0 && <p>No eligible matches.</p>}
+                  {results?.map((r) => (
+                    <article key={r.id} className="paper">
+                      <h3>{r.name}</h3>
+                      <small>
+                        {r.city} · {r.cuisine} · {r.eta_minutes} min
+                      </small>
+                      {r.dishes.map((d, i) => choice(d, i))}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {!lines.length && (
+                    <div className="welcome">
+                      <div className="tag">
+                        <Sparkles size={15} /> GENIE CHAT
+                      </div>
+                      <h1>
+                        What sounds <em>good today?</em>
+                      </h1>
+                      <p>
+                        Tell me a dish, a budget, or what to avoid. English and
+                        Hinglish both work.
+                      </p>
+                      <div className="prompts">
+                        {[
+                          "Show dosa",
+                          "Veg biryani dikhao",
+                          "Show idli under ₹300",
+                        ].map((x) => (
+                          <button
+                            disabled={blocked}
+                            key={x}
+                            onClick={() => send(x)}
+                          >
+                            <Utensils size={17} />
+                            {x}
+                            <ArrowRight size={17} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {lines.map((l) => (
+                    <article key={l.id} className="turn">
+                      <div className="mine">{l.text}</div>
+                      {l.reply && l.tools.length > 0 && (
+                        <small className="trace" aria-label="Tool activity">
+                          {l.tools.map((x, i) => (
+                            <span key={i} style={{ display: "block" }}>
+                              {x.replaceAll("_", " ")}
+                            </span>
+                          ))}
+                        </small>
+                      )}
+                      {l.reply && (
+                        <div className="answer">
+                          <b>Genie</b>
+                          <p>{l.reply}</p>
+                          {l.choices?.map((d, i) =>
+                            choice(d, i, l.id === lines.at(-1)?.id),
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                  {busy && (
+                    <p className="working" role="status">
+                      {tools.length
+                        ? tools.join(" · ").replaceAll("_", " ")
+                        : "Working…"}
+                    </p>
+                  )}
+                  {retry && !busy && (
+                    <div className="paper stack">
+                      <p>
+                        Response incomplete. Check your cart before retrying
+                        this exact message.
+                      </p>
+                      <button
+                        onClick={() => send(retry.text, undefined, retry)}
+                      >
+                        Retry same message
+                      </button>
+                    </div>
+                  )}
+                  {pending && !blocked && (
+                    <form
+                      className="paper stack"
+                      key={pending.confirmationId + pending.step}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const value = String(
+                          new FormData(e.currentTarget).get("approval"),
+                        );
+                        if (value === pending.instruction)
+                          send(value, pending.confirmationId);
+                        else tell("Type the exact instruction to approve.");
+                      }}
+                    >
+                      <h3>
+                        <ShieldCheck /> Review order · ₹{pending.total}
+                      </h3>
+                      {cart.items.map((d) => (
+                        <div key={d.id}>
+                          {d.quantity} × {d.name} · ₹{d.quantity * d.price}
+                        </div>
+                      ))}
+                      <p>
+                        {address?.address_line}, {address?.city}
+                      </p>
+                      <small>
+                        Simulated order · Expires{" "}
+                        {new Date(pending.expiresAt).toLocaleTimeString()}
+                      </small>
+                      {pending.total !== cart.total_rupees ||
+                      !address ||
+                      Date.parse(pending.expiresAt) <= Date.now() ? (
+                        <p>Request a fresh preview.</p>
+                      ) : (
+                        <>
+                          <label>
+                            Type exactly “{pending.instruction}” to approve
+                            <input
+                              required
+                              autoComplete="off"
+                              name="approval"
+                            />
+                          </label>
+                          <button className="primary">Submit approval</button>
+                        </>
+                      )}
+                    </form>
+                  )}
+                </>
+              )}
+            </div>
           </div>
+          {tab === "Chat" && showLatest && (
+            <button type="button" className="latest" onClick={jump}>
+              <ArrowDown size={16} />
+              Jump to latest
+            </button>
+          )}
         </div>
         {tab === "Chat" && (
           <div className={voice.draft ? "chat-input reviewing" : "chat-input"}>
