@@ -276,6 +276,7 @@ export const sessions = pgTable(
     additional_allergens: allergens(),
     diet_restriction: diet(),
     hard_budget_rupees: integer(),
+    require_fee_quote: boolean().notNull().default(false),
     ...dates(),
   },
   (t) => [

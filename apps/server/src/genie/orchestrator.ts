@@ -110,14 +110,34 @@ async function discover(ctx: Context) {
         item.name.toLowerCase().includes(q.toLowerCase()),
       )
     : [];
-  state.candidates = (direct.length ? direct : matches).slice(0, 10);
+  const relevant = direct.length ? direct : matches;
+  if (intent.preferredPrice) {
+    const target = intent.preferredPrice;
+    relevant.sort(
+      (a, b) => Math.abs(a.price - target) - Math.abs(b.price - target),
+    );
+  }
+  state.candidates = relevant.slice(0, 10);
   state.query = q;
   delete state.focus;
   delete state.replacementFor;
   return state.candidates;
 }
 async function search(ctx: Context) {
-  const choices = await discover(ctx);
+  let choices = await discover(ctx);
+  let alternative = false;
+  // Only a stated preference may be removed. Preserve every other filter,
+  // including the per-portion price cap and the session policy.
+  if (!choices.length && ctx.intent.preferredDish && ctx.intent.query) {
+    const original = ctx.state.query;
+    delete ctx.state.query;
+    choices = await discover({
+      ...ctx,
+      intent: { ...ctx.intent, query: undefined },
+    });
+    ctx.state.query = original;
+    alternative = choices.length > 0;
+  }
   if (
     choices.length &&
     ctx.intent.operation === "portionSelection" &&
@@ -127,17 +147,19 @@ async function search(ctx: Context) {
     ctx.state.awaitingAdd = n;
     ctx.emit({
       type: "clarification_required",
-      text: say(
-        ctx,
-        `Which dish should I add for ${n} portions? Reply with its number to add all ${n}.`,
-        `${n} portions ke liye kaunsi dish add karun? Number batao.`,
-      ),
+      text:
+        say(
+          ctx,
+          `Which dish should I add for ${n} portions? Reply with its number to add all ${n}.`,
+          `${n} portions ke liye kaunsi dish add karun? Number batao.`,
+        ) + feeNote(ctx),
       data: { choices },
     });
     return;
   }
   const query = ctx.state.query?.toLowerCase();
   const indirect =
+    !alternative &&
     query &&
     choices.length &&
     !choices.some((d) => d.name.toLowerCase().includes(query));
@@ -158,7 +180,45 @@ async function search(ctx: Context) {
           "No eligible matches. Which preference should I change? Your diet and allergies stay in place.",
           "Koi match nahi mila. Kaunsi preference badlein? Diet aur allergy rules rahenge.",
         );
-  ctx.emit({ type: "message_completed", text, data: { choices } });
+  const f = ctx.state.filters;
+  const limits = [
+    f?.cuisine,
+    f?.minSpice && "spice ≥" + f.minSpice,
+    f?.maxSpice !== undefined && "spice ≤" + f.maxSpice,
+    f?.maxEta && "≤" + f.maxEta + " min",
+    ctx.state.budget && "≤₹" + ctx.state.budget,
+  ].filter(Boolean);
+  const detail =
+    !choices.length && limits.length ? " (" + limits.join(", ") + ")" : "";
+  const intro = alternative
+    ? say(
+        ctx,
+        "Preferred dish unavailable. Other options with the same limits: ",
+        "Pasand ki dish nahi mili. Wahi limits ke saath doosre options: ",
+      )
+    : "";
+  ctx.emit({
+    type: "message_completed",
+    text: intro + text + detail + feeNote(ctx),
+    data: { choices },
+  });
+}
+function feeNote(ctx: Context) {
+  if (!ctx.intent.includesFees && !ctx.state.includesFees) return "";
+  return (
+    say(
+      ctx,
+      " Dish prices only. Delivery and mandatory charges are unknown. Final total unverified.",
+      " Sirf dish ki keemat hai. Delivery aur extra charges pata nahi hain. Final total verify nahi hua.",
+    ) +
+    (ctx.state.includesFees
+      ? say(
+          ctx,
+          " Checkout blocked until fees are verified.",
+          " Fees verify hone tak checkout band hai.",
+        )
+      : "")
+  );
 }
 function reportCart(
   ctx: Context,
@@ -168,7 +228,12 @@ function reportCart(
   const cart = cartSchema.parse(result);
   if (updated) ctx.emit({ type: "cart_updated", data: result });
   const text =
-    say(ctx, "Cart total", "Cart ka total") + " ₹" + cart.total_rupees;
+    (ctx.intent.includesFees || ctx.state.includesFees
+      ? say(ctx, "Subtotal", "Dish subtotal")
+      : say(ctx, "Cart total", "Cart ka total")) +
+    " ₹" +
+    cart.total_rupees +
+    feeNote(ctx);
   ctx.emit({ type: "message_completed", text, data: result });
 }
 
@@ -401,6 +466,7 @@ async function preview(ctx: Context) {
 export async function orchestrate(ctx: Context): Promise<void> {
   const { intent, state } = ctx;
   state.language = intent.language;
+  if (intent.includesFees && intent.budget) state.includesFees = true;
   if (intent.budget !== undefined)
     state.budget = Math.min(state.budget ?? Infinity, intent.budget);
   if (
@@ -418,6 +484,43 @@ export async function orchestrate(ctx: Context): Promise<void> {
   }
   const quantity = state.awaitingAdd;
   delete state.awaitingAdd;
+  if (intent.operation === "menu") {
+    const selected = select(ctx, state.candidates, false);
+    if (!selected) return clarify(ctx, state.candidates);
+    const menu = await ctx.tool("get_menu", {
+      ...state.filters,
+      restaurantId: selected.restaurant_id,
+      limit: 10,
+      deliveryOnly: true,
+      ...(state.budget
+        ? {
+            maxPrice: Math.min(
+              state.budget,
+              state.filters?.maxPrice ?? Infinity,
+            ),
+          }
+        : {}),
+    });
+    state.candidates = z.array(dish).parse(menu.items).slice(0, 10);
+    delete state.focus;
+    ctx.emit({
+      type: "message_completed",
+      text:
+        (state.candidates.length
+          ? say(
+              ctx,
+              "Menu for the selected option. Nothing added.",
+              "Chune hue option ka menu. Kuch add nahi hua.",
+            )
+          : say(
+              ctx,
+              "No eligible menu items under your current limits.",
+              "In limits mein koi dish nahi mili.",
+            )) + feeNote(ctx),
+      data: { choices: state.candidates },
+    });
+    return;
+  }
   if (intent.operation === "negative") {
     ctx.emit({
       type: "clarification_required",
@@ -553,7 +656,9 @@ export async function orchestrate(ctx: Context): Promise<void> {
       delete state.replacementFor;
       ctx.emit({
         type: "message_completed",
-        text: say(ctx, "Restrictions updated.", "Restrictions update ho gayi."),
+        text:
+          say(ctx, "Restrictions updated.", "Restrictions update ho gayi.") +
+          feeNote(ctx),
       });
       return;
     case "add":

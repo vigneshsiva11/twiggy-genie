@@ -20,6 +20,9 @@ const constraints = z.strictObject({
   exactName: z.string().max(100).optional(),
 });
 export const intentSchema = z.strictObject({
+  includesFees: z.boolean().optional(),
+  preferredPrice: budget.optional(),
+  preferredDish: z.boolean().optional(),
   action: z.enum([
     "search",
     "add",
@@ -51,6 +54,7 @@ export const intentSchema = z.strictObject({
       "milder",
       "elsewhere",
       "eta",
+      "menu",
       "reselect",
       "negative",
     ])
@@ -60,6 +64,7 @@ export const intentSchema = z.strictObject({
 });
 export type Intent = z.infer<typeof intentSchema>;
 export const stateSchema = z.object({
+  includesFees: z.boolean().optional(),
   language,
   query: z.string().max(100).optional(),
   budget: budget.optional(),

@@ -20,6 +20,19 @@ const responseJsonSchema = {
     diet: { type: "string", enum: diet.options },
     allergens: { type: "array", items: { type: "string" } },
     lessSpicy: { type: "boolean" },
+    includesFees: { type: "boolean" },
+    preferredDish: { type: "boolean" },
+    preferredPrice: { type: "integer" },
+    filters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        cuisine: { type: "string" },
+        maxEta: { type: "integer" },
+        minSpice: { type: "integer" },
+        maxSpice: { type: "integer" },
+      },
+    },
   },
 };
 const instructions = [
@@ -28,6 +41,8 @@ const instructions = [
   "Use clarify for ambiguous, negated, multi-action, unrelated or approval requests.",
   "Use query for the core food name only, omitting temperature, texture, timing and filler words. Treat Hindi mat as negation. Use ordinal for explicit one-based positions, dishId only if literally supplied.",
   "Preserve stated quantities, dietary exclusions and rupee budgets. Never invent missing fields.",
+  "For search include filters.maxEta in minutes, filters.cuisine, mild maxSpice 1 or spicy minSpice 3. Use budget for a ceiling, preferredPrice for around, includesFees for delivery included, preferredDish only for an explicitly optional dish.",
+  "Convert spoken numbers, including Hindi sau and English hundred, to integer rupees. A price followed by ke andar is a ceiling. Never omit a hard price because delivery is included. Verify the budget and ETA independently before returning.",
   "Use set for quantity changes, replace for substitutions, restrict for restrictions alone.",
 ].join(" ");
 const envelope = z.object({
@@ -129,7 +144,14 @@ export async function interpretGemini(
         "Cannot interpret this request.",
       );
     const intent = intentSchema.parse(JSON.parse(parts[0].text));
-    if (intent.operation || intent.filters)
+    if (
+      intent.operation ||
+      (intent.filters &&
+        (intent.action !== "search" ||
+          Object.keys(intent.filters).some(
+            (k) => !["maxEta", "cuisine", "minSpice", "maxSpice"].includes(k),
+          )))
+    )
       throw new Failure(
         502,
         "INVALID_MODEL_OUTPUT",

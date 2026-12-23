@@ -187,7 +187,7 @@ export function conversational(
   // negation guards. Never drop arbitrary words before a request.
   let q = clean
     .replace(
-      /^i have (?:a )?little time before (?:my |the )?(?:next )?(?:meeting|class|appointment|call)[.,]? (?=(?:(?:could|can|would) you )?(?:show|find|suggest|recommend) )/,
+      /^i have (?:a )?little time before (?:my |the )?(?:next )?(?:meeting|class|appointment|call)[.,]? (?=(?:please )?(?:(?:could|can|would) you )?(?:show|find|suggest|recommend) )/,
       "",
     )
     .replace(/^(?:could|can|would) you /, "")
@@ -204,7 +204,7 @@ export function conversational(
     .replace(/\bjain[- ]friendly\b/g, "jain")
     .replace(/\b(?:arrives|arriving)\b/g, "arrive")
     .replace(/\bi am (?=vegetarian|veg\b|jain|eggetarian|non[- ]?veg)/, "")
-    .replace(/\b(?:light|breakfast|lunch|dinner|meals?|snacks?)\b/g, (word) =>
+    .replace(/\b(?:light|(?:for )?(?:breakfast|lunch|dinner|meals?|snacks?))\b/g, (word) =>
       meal ? " " : word,
     )
     .replace(/\b(\w+)[- ]free\b/g, "without $1")
@@ -311,6 +311,7 @@ export function conversational(
     !intent.allergens &&
     !intent.diet &&
     !intent.quantity &&
+    !(intent.budget && /\b(?:show|find|dikhao|suggest|recommend)\b/.test(clean)) &&
     !bareDish &&
     !meal &&
     !ordering

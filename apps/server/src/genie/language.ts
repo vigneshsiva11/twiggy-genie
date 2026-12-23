@@ -1,3 +1,4 @@
+import { detailedRequest } from "./detailed.js";
 import { conversational } from "./natural.js";
 import { allergen } from "../../../../packages/contracts/src/index.js";
 import type { Intent } from "./contracts.js";
@@ -158,6 +159,8 @@ export function parseMessage(input: string): Intent | undefined {
   if (/^[1-9]\d?$/.test(text)) return { ...clarify, ordinal: Number(text) };
   const allergens = restrictions(text);
   if (allergens) return { action: "restrict", language, allergens };
+  const detailed = detailedRequest(text, language);
+  if (detailed) return detailed;
   const natural = conversational(text, language);
   if (natural) return natural;
   // Keep negative, compound and security-sensitive language away from model fallback.

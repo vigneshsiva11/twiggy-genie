@@ -231,3 +231,5 @@ See [voice verification](docs/VOICE_CHECKS.md) for offline language availability
 ### Chat and speech review
 
 Choose Start Ordering or select an example and sign in. Examples open as editable drafts. Scroll up to read older results while Genie works, then use Jump to latest to resume following replies. Open Voice and choose the language before recording. Check the dish, quantity, restrictions and price limit before sending. If the browser hears sound without returning words, check the language or type the request. Checkout still requires separate typed approval.
+
+For an explicit ceiling including delivery, Genie can show candidate dish prices. The catalog has no authoritative delivery or mandatory charge quote. Such a session cannot check out until the final total can be verified. Approximate price preferences rank the returned options without raising an existing hard ceiling. Apply migration 0003 before running this version.

@@ -76,6 +76,13 @@ async function readCheckout(
       ),
     )
     .for("share");
+  // Both preview and placement re-read the authenticated session here.
+  // The catalog has dish prices but no authoritative fee schedule.
+  if (session?.require_fee_quote)
+    conflict(
+      "FEE_QUOTE_REQUIRED",
+      "Delivery and mandatory charges are unknown. Checkout is blocked for this all-inclusive limit.",
+    );
   const effective = evaluateSessionRestrictions(profile, session ?? {}, {
     hard_budget_rupees: limit,
   });

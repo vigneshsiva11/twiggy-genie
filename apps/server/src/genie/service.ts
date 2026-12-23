@@ -40,7 +40,12 @@ async function interpret(
   const intent = intentSchema.parse(result.intent);
   // Clarifications may carry ordinal selections in the local parser. Keep
   // model-generated fields out of that write-capable path entirely.
-  if (intent.operation || !["search", "cart", "track"].includes(intent.action))
+  if (
+    intent.operation ||
+    !["search", "cart", "track"].includes(intent.action) ||
+    (intent.includesFees && !intent.budget && intent.action === "search") ||
+    (intent.preferredDish && !/\b(?:preferably|i prefer)\b/i.test(text))
+  )
     return { action: "clarify", language: intent.language };
   return intent;
 }
@@ -73,6 +78,7 @@ async function respond(
       allergens: intent.allergens,
       diet: intent.diet,
       budget: intent.budget,
+      requireFeeQuote: Boolean(intent.budget && intent.includesFees),
     });
   }
   const tools = await connectTools(actor, signal, checkpoint);

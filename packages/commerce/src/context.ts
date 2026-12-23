@@ -35,6 +35,7 @@ export async function tighten(a: Actor, input: unknown) {
       diet: diet.optional(),
       allergens: allergens.optional(),
       budget: budget.optional(),
+      requireFeeQuote: z.boolean().optional(),
     })
     .refine((v) => Object.keys(v).length > 0)
     .parse(input);
@@ -42,6 +43,7 @@ export async function tighten(a: Actor, input: unknown) {
     await serialize(tx, a);
     const [s] = await tx.select().from(sessions).where(scope(a));
     const values = {
+      require_fee_quote: Boolean(s?.require_fee_quote || r.requireFeeQuote),
       additional_allergens: [
         ...new Set([
           ...(s?.additional_allergens ?? []),
