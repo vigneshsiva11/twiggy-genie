@@ -46,3 +46,33 @@ it("restores fees, cap, ETA and allergy from code-switched discovery", () => {
     }),
   ).toMatchObject({ action: "clarify" });
 });
+
+it("uses a stated event countdown only when delivery is tied to it", () => {
+  const model = {
+    action: "search",
+    language: "hi",
+    diet: "veg",
+    query: "veg pulao",
+    filters: { maxEta: 45 },
+  } as const;
+  const session = { language: "hi", candidates: [] } as const;
+  expect(
+    reconcileRead(
+      "Veg pulao dikhao, class shuru hone mein 26 minute hain, usse pehle aaye",
+      model,
+      { ...session, candidates: [] },
+    ),
+  ).toMatchObject({
+    action: "search",
+    query: "pulao",
+    diet: "veg",
+    filters: { maxEta: 26 },
+  });
+  expect(
+    reconcileRead(
+      "Veg pulao dikhao, class shuru hone mein 26 minute hain",
+      model,
+      { ...session, candidates: [] },
+    ),
+  ).toMatchObject({ action: "clarify" });
+});

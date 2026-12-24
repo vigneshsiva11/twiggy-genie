@@ -70,3 +70,16 @@ The first live run with the previously verified model scored 26 of 40 cases befo
 A deterministic search with apparent conversational scaffolding, or a bare clarification with discovery language, can request Gemini interpretation. Literal commands and pending selections retain their existing path. Gemini can propose a read only. Reconciliation recognizes additional explicit Hinglish fee, cap and ETA forms and keeps unresolved safety terms out of MCP discovery.
 
 Five paced direct retests produced valid responses. Reconciliation admitted four, including a clean wrap query with a 22-minute ETA and two delivery-inclusive caps. The remaining request mentioned a meeting in 28 minutes. The server could not independently establish that as a delivery limit and asked for clarification. These are targeted model and reconciliation retests. They do not measure hosted task completion or fresh-suite accuracy.
+
+### M6B.4A-3 catalog and timing trace
+
+The four-case integration trace runs authenticated Genie against the real MCP SDK and PostgreSQL, with recorded Gemini interpretations supplied as fixtures. It verifies that the actual MCP call is read-only, the cart remains empty, and another user receives 404 when trying to use the conversation. The production stream on 086b0e8 exposed tool names and counts only. The arguments below come from the local trace.
+
+| Case | Exact search arguments | Catalog evidence |
+| --- | --- | --- |
+| English wrap | `{"maxEta":22,"deliveryOnly":true,"q":"wrap"}` | Zero unfiltered dish-name matches and zero returned choices |
+| Peanut-allergy cutlets | `{"deliveryOnly":false,"q":"cutlets"}` | Zero unfiltered matches for both singular and plural. The peanut exclusion is persisted as session policy before search. |
+| Hinglish sandwich | `{"deliveryOnly":false,"maxPrice":365,"q":"Sandwich"}` | Zero unfiltered dish-name matches. The ₹365 ceiling includes fees. The response identifies fees as unavailable and checkout stays blocked. |
+| Hinglish pulao | `{"maxEta":28,"deliveryOnly":true,"q":"pulao"}` | Zero unfiltered matches for pulao, pulav and pilaf. The former clarification now reaches a valid catalog query. |
+
+Reconciliation accepts a stated minute countdown when the user explicitly asks for arrival before that event. It carries the verified vegetarian restriction as policy and removes its redundant prefix from the dish query. The countdown alone remains insufficient evidence for a delivery limit.

@@ -31,6 +31,12 @@ export function reconcileRead(
     remaining = remaining.replace(pattern, " ");
     return values;
   };
+  // A countdown alone describes an event. Require an explicit request to
+  // arrive before that event before treating it as a delivery limit.
+  remaining = remaining.replace(
+    /\b(?:meeting|class|call) (?:shuru hone mein|starts in) (\d+) (?:minutes?|mins?) (?:hain|hai)?\s*[,;]?\s*(?:usse pehle (?:aa jaye|aaye|pahunche)|(?:please )?(?:arrive|get here) before (?:then|it starts))\b/g,
+    "within $1 minutes",
+  );
   const times = amounts(eta);
   const caps = amounts(cap);
   const preferences = amounts(
@@ -106,6 +112,9 @@ export function reconcileRead(
   if (!model.query && state.query && !model.filters?.cuisine) return clarify;
   const result = { ...model };
   delete result.preferredPrice;
+  if (result.query && diets.length) {
+    result.query = result.query.replace(/^(?:jain|vegetarian|veg)\s+/i, "");
+  }
   if (preferences.length) result.preferredPrice = preferences[0];
   if (caps.length) result.budget = caps[0];
   if (includesFees) result.includesFees = true;
