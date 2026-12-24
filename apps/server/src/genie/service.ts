@@ -6,6 +6,7 @@ import {
 import { connectTools } from "./adapter.js";
 import { interpretGemini } from "./provider.js";
 import { reconcileRead } from "./reconcile.js";
+import { needsDiscoveryInterpretation } from "./routing.js";
 import { parseMessage } from "./language.js";
 import { orchestrate } from "./orchestrator.js";
 import {
@@ -31,7 +32,8 @@ async function interpret(
   metrics: Metrics,
 ): Promise<Intent> {
   const local = parseMessage(text);
-  if (local) return intentSchema.parse(local);
+  if (local && !needsDiscoveryInterpretation(text, local))
+    return intentSchema.parse(local);
   if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL)
     return { action: "clarify", language: state.language };
   const result = await interpretGemini(text, state, signal);

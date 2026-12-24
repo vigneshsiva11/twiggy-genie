@@ -20,9 +20,10 @@ export function reconcileRead(
     return clarify;
 
   let remaining = text.normalize("NFKC").toLowerCase().replaceAll("’", "'");
-  const eta = /\b(?:within|at most|under)\s+(\d+)\s*(?:minutes?|mins?)\b/g;
+  const eta =
+    /\b(?:within|at most|under)\s+(\d+)\s*(?:minutes?|mins?)\b|\b(\d+)\s*(?:minutes?|mins?)\s*(?:at most|ke andar|se kam|mein)\b/g;
   const cap =
-    /(?:\b(?:at most|under|within|up to|do not exceed)\s*(?:₹|rs\.?|inr)?\s*(\d+)(?:\s*rupees?)?\b|(?:₹\s*)?(\d+)\s*(?:rupees?\s+)?ke andar\b)/g;
+    /(?:\b(?:at most|under|within|up to|do not exceed)\s*(?:₹|rs\.?|inr)?\s*(\d+)(?:\s*rupees?)?\b|(?:₹\s*)?(\d+)\s*(?:(?:rupees?|rupaye)\s+)?(?:ke andar|se kam|se (?:zyada|jyada) nahi|se upar bilkul nahi jaana)\b)/g;
   const amounts = (pattern: RegExp) => {
     const values = [...remaining.matchAll(pattern)].map((m) =>
       Number(m[1] ?? m[2]),
@@ -46,9 +47,13 @@ export function reconcileRead(
   )
     return clarify;
   const fees =
-    /\b(?:including (?:all )?delivery(?: charges?| fees?)?|delivery (?:samet|mila ke)|all[- ]inclusive)\b/g;
+    /\b(?:including (?:all )?delivery(?: charges?| fees?)?|delivery (?:samet|mila ke|ke saath|aur sab charges jod ke)|all[- ]inclusive)\b/g;
   const includesFees = remaining.search(fees) >= 0;
   remaining = remaining.replace(fees, " ");
+  remaining = remaining.replace(
+    /\b(?:sirf|only) (jain|vegetarian|veg)\b/g,
+    "$1",
+  );
   const diets = [...remaining.matchAll(/\b(jain|vegetarian|veg)\b/g)].map(
     (m) => (m[1] === "jain" ? ("jain" as const) : ("veg" as const)),
   );
@@ -64,8 +69,16 @@ export function reconcileRead(
       return " ";
     },
   );
+  remaining = remaining.replace(
+    /\b(peanuts?|groundnuts?|moongfali|dairy|soy|gluten|shellfish|egg)\s+(?:se allergy(?: hai)?|allergy)\b/g,
+    (_, word: string) => {
+      const parsed = allergen.safeParse(word === "moongfali" ? "peanut" : word);
+      if (parsed.success) exclusions.push(parsed.data);
+      return " ";
+    },
+  );
   if (
-    /[₹\d]|\b(?:max\w*|limit|cap|ceiling|under|below|within|exceed|budget|rupees?|rupaye|sau|hundred|minutes?|mins?|eta|andar|delivery|fees?|non|nonveg|eggetarian|vegan|allerg\w*|avoid|without|free|peanuts?|gluten|soy|dairy|eggs?|nuts?|shellfish|only|mat|nahi|nahin|never|don't|dont|not|no|skip|except|hold|instead|rather|but|unless|except|hours?|seconds?|paise|hazar|thousand|zyada|jyada|less|more|cheaper)\b/iu.test(
+    /[₹\d]|\b(?:max\w*|limit|cap|ceiling|under|below|within|exceed|budget|rupees?|rupaye|sau|hundred|minutes?|mins?|eta|andar|delivery|fees?|non|nonveg|eggetarian|vegan|allerg\w*|avoid|without|free|peanuts?|gluten|soy|dairy|eggs?|nuts?|shellfish|only|mat|nahi|nahin|never|don't|dont|not|no|skip|except|hold|instead|rather|but|unless|except|hours?|seconds?|paise|hazar|thousand|zyada|jyada|bina|sirf|jaldi|sesame|fish|wheat|milk|onion|garlic|less|more|cheaper)\b/iu.test(
       remaining,
     )
   )

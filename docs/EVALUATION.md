@@ -64,3 +64,9 @@ Run `node --import tsx evaluation/interpretation.mjs` with the approved free pro
 The runner checks provider availability with a separate preflight and spaces batch requests by at least 15 seconds. Local JSONL records use a fingerprint of the scenarios, model identifier and provider source. A restart skips previously scored cases, including incorrect interpretations. Input privacy refusals are excluded from model accuracy. Provider errors stop the batch and leave earlier results intact. Exact-match scoring includes the action, language, query and constraints, ignores case and unordered list order, and treats absent, false and empty-list optional fields as equivalent. The route column records what the deterministic parser would do with the same text. A local clarification counts as a deterministic route.
 
 The first live run with the previously verified model scored 26 of 40 cases before a transport failure on case 27. The local default model returned HTTP 404 during preflight. Live coverage remains incomplete.
+
+### M6B.4A-2R discovery routing
+
+A deterministic search with apparent conversational scaffolding, or a bare clarification with discovery language, can request Gemini interpretation. Literal commands and pending selections retain their existing path. Gemini can propose a read only. Reconciliation recognizes additional explicit Hinglish fee, cap and ETA forms and keeps unresolved safety terms out of MCP discovery.
+
+Five paced direct retests produced valid responses. Reconciliation admitted four, including a clean wrap query with a 22-minute ETA and two delivery-inclusive caps. The remaining request mentioned a meeting in 28 minutes. The server could not independently establish that as a delivery limit and asked for clarification. These are targeted model and reconciliation retests. They do not measure hosted task completion or fresh-suite accuracy.

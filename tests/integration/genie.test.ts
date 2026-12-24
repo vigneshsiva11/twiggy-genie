@@ -925,3 +925,47 @@ it("reviewed mixed-script exclusions and spoken limits govern typed cart edits",
     true,
   );
 });
+
+it("uses the model for incomplete discovery and restores the stated cap before MCP", async () => {
+  const { send, cart } = await chat();
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  const generate = vi.fn(async () =>
+    Response.json({
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  action: "search",
+                  language: "hi",
+                  query: "dosa",
+                  preferredPrice: 365,
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", generate);
+  const result = await send(
+    "Office se nikalne se pehle khana chahiye. Dosa ke liye delivery mila ke 365 se upar bilkul nahi jaana.",
+  );
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(result.events).toContainEqual({
+    type: "tool_started",
+    data: { name: "search_restaurants" },
+  });
+  expect(result.last.type).toBe("message_completed");
+  expect(result.last.text).toMatch(/pata nahi|unknown/i);
+  const choices = z
+    .array(z.object({ price: z.number() }))
+    .parse(result.data.choices);
+  expect(choices.length).toBeGreaterThan(0);
+  expect(choices.every((choice) => choice.price <= 365)).toBe(true);
+  expect((await cart()).items).toEqual([]);
+});

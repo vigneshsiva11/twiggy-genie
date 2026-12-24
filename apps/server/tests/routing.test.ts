@@ -1,0 +1,48 @@
+import { expect, it } from "vitest";
+import { parseMessage } from "../src/genie/language.js";
+import { needsDiscoveryInterpretation } from "../src/genie/routing.js";
+import { reconcileRead } from "../src/genie/reconcile.js";
+
+const state = { language: "en", candidates: [] } as const;
+it.each([
+  "The train leaves soon. Could lunch be a wrap that reaches me in 22 minutes at most?",
+  "A peanut allergy rules out some snacks. Could I see eligible cutlets?",
+  "Office se nikalne se pehle khana chahiye. Sandwich ke liye delivery mila ke 365 se upar bilkul nahi jaana.",
+  "Aaj sirf veg pulao chahiye, meeting shuru hone mein 28 minute hain, usse pehle aaye.",
+  "Bill mein delivery aur sab charges jod ke 590 ke andar koi biryani milegi?",
+])("routes incomplete discovery through reconciliation", (text) => {
+  const local = parseMessage(text);
+  expect(local && needsDiscoveryInterpretation(text, local)).toBe(true);
+});
+it("keeps simple discovery and refused edits local", () => {
+  for (const text of [
+    "Show dosa",
+    "Don't add the first one",
+    "Pehla wala add karo",
+  ]) {
+    const local = parseMessage(text);
+    expect(local && needsDiscoveryInterpretation(text, local)).toBe(false);
+  }
+});
+it("restores fees, cap, ETA and allergy from code-switched discovery", () => {
+  const model = { action: "search", language: "hi", query: "biryani" } as const;
+  expect(
+    reconcileRead(
+      "Biryani dikhao, moongfali se allergy hai, delivery ke saath 420 se kam aur 25 minutes ke andar",
+      model,
+      { ...state, candidates: [] },
+    ),
+  ).toMatchObject({
+    action: "search",
+    budget: 420,
+    includesFees: true,
+    filters: { maxEta: 25 },
+    allergens: ["peanut"],
+  });
+  expect(
+    reconcileRead("Biryani dikhao bina sesame", model, {
+      ...state,
+      candidates: [],
+    }),
+  ).toMatchObject({ action: "clarify" });
+});
