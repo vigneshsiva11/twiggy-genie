@@ -207,10 +207,15 @@ export function parseMessage(input: string): Intent | undefined {
   if (/\bpreview\b/.test(text)) return { ...fields, action: "preview" };
   const lessSpicy =
     /\b(less spicy|milder|spicy kam|kam spicy|mirch kam)\b/.test(text);
-  const replace = /\b(replace|swap|badlo)\b/.test(text) || lessSpicy;
+  const replace =
+    /\b(replace|swap|badlo)\b/.test(text) ||
+    /^(?:spicy kam|kam spicy|mirch kam) chahiye$/.test(text);
+  if (lessSpicy && !replace) return clarify;
   const remove = /\b(remove|delete|hata|hatao)\b/.test(text);
   const set = /\b(make it|set|change quantity)\b/.test(text);
   const add = /\b(add|daalo|put)\b/.test(text);
+  if ((add || set || remove || replace) && /[.!?।]\s+\S/u.test(text))
+    return clarify;
   if ([replace, remove, set, add].filter(Boolean).length > 1) return clarify;
   const ids = text.match(/\bd\d{4}\b/g)?.map((id) => id.toUpperCase()) ?? [];
   if (ids.length > 1 && !(ids.length === 2 && replace && /\bwith\b/.test(text)))

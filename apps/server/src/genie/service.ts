@@ -5,6 +5,7 @@ import {
 } from "../../../../packages/commerce/src/context.js";
 import { connectTools } from "./adapter.js";
 import { interpretGemini } from "./provider.js";
+import { reconcileRead } from "./reconcile.js";
 import { parseMessage } from "./language.js";
 import { orchestrate } from "./orchestrator.js";
 import {
@@ -35,19 +36,7 @@ async function interpret(
     return { action: "clarify", language: state.language };
   const result = await interpretGemini(text, state, signal);
   metrics.tokens = result.tokens;
-  // Only literal, deterministic commands can authorize writes. A novel model
-  // interpretation can surface options for the user to select in a later turn.
-  const intent = intentSchema.parse(result.intent);
-  // Clarifications may carry ordinal selections in the local parser. Keep
-  // model-generated fields out of that write-capable path entirely.
-  if (
-    intent.operation ||
-    !["search", "cart", "track"].includes(intent.action) ||
-    (intent.includesFees && !intent.budget && intent.action === "search") ||
-    (intent.preferredDish && !/\b(?:preferably|i prefer)\b/i.test(text))
-  )
-    return { action: "clarify", language: intent.language };
-  return intent;
+  return reconcileRead(text, result.intent, state);
 }
 async function respond(
   actor: Actor,

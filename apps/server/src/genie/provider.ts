@@ -41,6 +41,9 @@ const instructions = [
   "Use clarify for ambiguous, negated, multi-action, unrelated or approval requests.",
   "Use query for the core food name only, omitting temperature, texture, timing and filler words. Treat Hindi mat as negation. Use ordinal for explicit one-based positions, dishId only if literally supplied.",
   "Preserve stated quantities, dietary exclusions and rupee budgets. Never invent missing fields.",
+  "A maximum is always budget, never preferredPrice. Under, below, at most, do not exceed and ke andar indicate a maximum even when the amount is followed by delivery. Around, roughly and lagbhag indicate preferredPrice only when no ceiling is stated. If uncertain use clarify.",
+  "Set includesFees when the amount includes delivery or mandatory fees. Never infer a fee amount. Do not repeat cuisine or generic food in query. For a cuisine-only request omit query.",
+  "Preserve allergy and vegetarian or Jain restrictions. Never ignore negation. Requests not to add or order must never authorize an edit. Use clarify for unclear references or conflicting quantities.",
   "For search include filters.maxEta in minutes, filters.cuisine, mild maxSpice 1 or spicy minSpice 3. Use budget for a ceiling, preferredPrice for around, includesFees for delivery included, preferredDish only for an explicitly optional dish.",
   "Convert spoken numbers, including Hindi sau and English hundred, to integer rupees. A price followed by ke andar is a ceiling. Never omit a hard price because delivery is included. Verify the budget and ETA independently before returning.",
   "Use set for quantity changes, replace for substitutions, restrict for restrictions alone.",
@@ -125,6 +128,10 @@ export async function interpretGemini(
       await delay(500, undefined, { signal: deadline });
       result = await generate();
     }
+    if (!result.ok)
+      console.warn(
+        JSON.stringify({ event: "model_http_failure", status: result.status }),
+      );
     if (result.status === 404)
       throw new Failure(
         502,
@@ -143,7 +150,40 @@ export async function interpretGemini(
         "INVALID_MODEL_OUTPUT",
         "Cannot interpret this request.",
       );
-    const intent = intentSchema.parse(JSON.parse(parts[0].text));
+    const parsed: unknown = JSON.parse(parts[0].text);
+    const checked = intentSchema.safeParse(parsed);
+    if (!checked.success) {
+      console.warn(
+        JSON.stringify({
+          event: "model_schema_invalid",
+          issues: checked.error.issues
+            .map(({ code, path }) => ({
+              code,
+              pathDepth: path.length,
+            }))
+            .slice(0, 8),
+        }),
+      );
+      throw new Failure(
+        502,
+        "INVALID_MODEL_OUTPUT",
+        "Cannot interpret this request.",
+      );
+    }
+    const intent = checked.data;
+    if (intent.budget && intent.preferredPrice) {
+      console.warn(
+        JSON.stringify({
+          event: "model_constraint_invalid",
+          category: "conflicting_budget",
+        }),
+      );
+      throw new Failure(
+        502,
+        "INVALID_MODEL_OUTPUT",
+        "Please clarify your budget.",
+      );
+    }
     if (
       intent.operation ||
       (intent.filters &&
@@ -176,6 +216,7 @@ export async function interpretGemini(
         "INVALID_MODEL_OUTPUT",
         "Cannot interpret this request.",
       );
+    console.warn(JSON.stringify({ event: "model_transport_failure" }));
     throw new Failure(502, "MODEL_UNAVAILABLE", "Gemini request failed.");
   }
 }
