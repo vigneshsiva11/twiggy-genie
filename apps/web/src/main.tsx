@@ -36,6 +36,7 @@ import type {
   Dish,
 } from "./api";
 import { Settings } from "./settings";
+import { currentPreview, orderReadout } from "./voice-order";
 import { useVoice } from "./voice";
 import "./style.css";
 
@@ -345,12 +346,24 @@ function Workspace({
     [notice, tell] = useState(""),
     [input, type] = useState(draft),
     [tools, trace] = useState<string[]>([]);
+  const queuedReview = useRef<
+    | { summary: NonNullable<ReturnType<typeof orderReadout>>; epoch: number }
+    | undefined
+  >(undefined);
   const voice = useVoice(
     tab === "Chat" && !panel,
     type,
     busy || !!retry,
     !!input.trim(),
-    (text) => send(text, undefined, undefined, "voice"),
+    (text, binding) =>
+      send(
+        text,
+        binding?.confirmationId,
+        undefined,
+        "voice",
+        binding?.voiceChallenge,
+      ),
+    snap?.conversation.state.pending,
   );
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -504,6 +517,7 @@ function Workspace({
     confirmationId?: string,
     replay?: Turn,
     source: Turn["source"] = "typed",
+    voiceChallenge?: string,
   ) {
     if (!text.trim() || (!replay && retry)) return;
     void run(async () => {
@@ -517,11 +531,16 @@ function Workspace({
         text: text.trim(),
         source,
         confirmationId,
+        voiceChallenge,
       };
       const previous = lines.filter((l) => l.id !== turn.messageId).slice(-39);
       const line: Line = {
         id: turn.messageId,
-        text: turn.confirmationId ? "Typed approval submitted" : turn.text,
+        text: turn.confirmationId
+          ? turn.source === "voice"
+            ? "Voice decision submitted"
+            : "Typed approval submitted"
+          : turn.text,
         tools: [],
       };
       persist({ ...session, lines: [...previous, line], retry: turn });
@@ -556,7 +575,12 @@ function Workspace({
             ? "Review your order below."
             : friendly(event);
         line.choices = event.data?.choices;
-        if (live.current && turn.source === "voice") {
+        if (event.data?.status === "PLACED") voice.stopSession();
+        if (
+          live.current &&
+          turn.source === "voice" &&
+          event.data?.status !== "PLACED"
+        ) {
           // Read every constraint and warning. Limit the optional menu list
           // when the reply is already long so playback can finish in time.
           const options = line.choices
@@ -573,12 +597,18 @@ function Workspace({
                   : " at " + d.price + " rupees per item"),
             )
             .join(". ");
-          voice.speak(
-            event.type === "confirmation_required"
-              ? "Review the order on screen. Type the approval to continue."
-              : [line.reply, options].filter(Boolean).join(". "),
-            playbackEpoch,
-          );
+          const approval = event.type === "confirmation_required";
+          const summary =
+            approval && voice.running() ? orderReadout(event.data) : undefined;
+          if (summary) queuedReview.current = { summary, epoch: playbackEpoch };
+          else if (approval && voice.running()) voice.stopSession("paused");
+          else
+            voice.speak(
+              approval
+                ? "Review the order on screen. Type the approval to continue."
+                : [line.reply, options].filter(Boolean).join(". "),
+              playbackEpoch,
+            );
         }
         persist({
           ...session,
@@ -598,6 +628,27 @@ function Workspace({
       }
     });
   }
+  // Never arm from restored history or from a response that failed to refresh.
+  useEffect(() => {
+    if (busy || !queuedReview.current) return;
+    const { summary, epoch } = queuedReview.current;
+    queuedReview.current = undefined;
+    const pending = snap?.conversation.state.pending;
+    if (!voice.running()) return;
+    if (
+      !snap ||
+      !pending ||
+      !currentPreview(summary.binding, pending) ||
+      pending.cartVersion !== snap.cart.version ||
+      pending.total !== snap.cart.payable_rupees ||
+      pending.addressId !== snap.addresses.find((a) => a.is_default)?.id
+    ) {
+      voice.stopSession("paused");
+      tell("Preview changed. Request a fresh preview.");
+      return;
+    }
+    voice.speak(summary.text, epoch, summary.binding);
+  }, [busy, snap, voice]);
   const expiry = snap?.conversation.state.pending?.expiresAt;
   const [now, tick] = useState(Date.now);
   useEffect(() => {

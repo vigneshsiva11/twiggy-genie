@@ -6,7 +6,13 @@ export function mealRead(text: string): Intent | undefined {
   let s = text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[,.;…!?]+/g, " ")
+    .replace(/[,.;…!?।]+/g, " ")
+    .replace(/₹\s+(?=\d)/g, "₹")
+    .replace(/\b(?:yaar|please|achcha|accha|achha|actually|umm|uh)\b/g, " ")
+    .replace(/\b(?:mai|mein)(?= (?:choose|select|decide|quantity))/g, "main")
+    .replace(/\b(?:min|mins|minute)\b/g, "minutes")
+    .replace(/\b(?:ya phir|or)\b/g, "ya")
+    .replace(/\b(?:sirf|bas) (?=options)/g, "sirf ")
     .replace(/\s+/g, " ")
     .trim();
   if (
@@ -15,7 +21,7 @@ export function mealRead(text: string): Intent | undefined {
   )
     return;
   const cap = s.match(
-    /\b(?:total budget|budget|total) ₹?(\d{1,6})(?: hai)?(?: matlab ₹?(\d{1,6}))?(?: ke andar)?/,
+    /\b(?:total budget|budget|total) ₹?(\d{1,6})(?: rupees| rupaye)?(?: hai)?(?: (?:matlab|sorry|mera matlab|correction) ₹?(\d{1,6}))?(?: ke andar)?/,
   );
   const eta = s.match(/\b(\d{1,3}) minutes? (?:mein|ke andar)\b/);
   const food = s.match(
@@ -42,11 +48,11 @@ export function mealRead(text: string): Intent | undefined {
     .replace(fees[0], " ")
     .replace(eta?.[0] ?? "", " ")
     .replace(
-      /\b(?:cart mein kuch add|abhi order confirm|order place bilkul) mat karna\b/g,
+      /\b(?:cart mein kuch add|abhi order confirm|order place(?: bilkul)?) mat karna\b/g,
       " ",
     )
     .replace(
-      /\b(?:choose karne ke baad (?:do|ek) plates? add karunga|baad mein main quantity (?:ek|do) karne ko bolun toh cart update karna|meri permission ke bina)\b/g,
+      /\b(?:(?:choose|select|decide) karne ke baad (?:do|ek|teen|one|two|three|[1-9]) (?:plates?|portions?) add (?:karunga|karungi)|baad (?:me|mein) (?:main )?quantity (?:ek|do|teen|one|two|three|[1-9]) karne ko (?:bolun|bolu|kahun) (?:toh|to) cart update karna|meri (?:permission|approval) ke bina)\b/g,
       " ",
     )
     .replace(

@@ -77,6 +77,7 @@ export type Turn = {
   text: string;
   source: "typed" | "voice";
   confirmationId?: string;
+  voiceChallenge?: string;
 };
 export type Packet = {
   type: string;
@@ -84,6 +85,18 @@ export type Packet = {
   data?: {
     name?: string;
     code?: string;
+    confirmationId?: string;
+    voiceChallenge?: string;
+    expiresAt?: string;
+    step?: number;
+    total?: number;
+    preview?: {
+      items?: { quantity: number; dish_name_snapshot: string }[];
+      delivery?: { address_line: string; city: string };
+      subtotal_rupees: number;
+      delivery_fee_rupees: number;
+      total_rupees: number;
+    };
     choices?: Dish[];
     orderId?: string;
     status?: string;

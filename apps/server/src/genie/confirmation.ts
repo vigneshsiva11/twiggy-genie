@@ -1,4 +1,5 @@
-import { randomInt } from "node:crypto";
+import { voiceDecision } from "../../../../packages/contracts/src/voice.js";
+import { randomUUID, randomInt } from "node:crypto";
 import {
   approveOrder,
   placeOrder,
@@ -11,7 +12,7 @@ import type { Message } from "./conversations.js";
 import type { Event, State } from "./contracts.js";
 import { config } from "../config/index.js";
 
-export function prompt(state: State, data: unknown): Event {
+export function prompt(state: State, data: unknown, voice = false): Event {
   const pending = state.pending!;
   const step = pending.step;
   const instruction =
@@ -21,6 +22,7 @@ export function prompt(state: State, data: unknown): Event {
         : "Yes, confirm"
       : pending.steps[step] + " " + randomInt(100000, 1000000);
   pending.instruction = instruction;
+  pending.voiceChallenge = voice && step === 0 ? randomUUID() : undefined;
   return {
     type: "confirmation_required",
     text:
@@ -29,6 +31,7 @@ export function prompt(state: State, data: unknown): Event {
         : "Review this order and type " + instruction,
     data: {
       preview: data,
+      voiceChallenge: pending.voiceChallenge,
       confirmationId: pending.confirmationId,
       total: pending.total,
       step,
@@ -39,7 +42,7 @@ export function prompt(state: State, data: unknown): Event {
 }
 export const explicit =
   /^(?:yes,?\s+confirm|confirm (?:my )?order|order confirm karo)[.!]?$/i;
-// Only raw, explicitly bound typed messages reach this handler. No model call
+// First-step voice requires a separate preview challenge. No model call
 // or tool output can supply an approval. Each extra step has a fresh challenge.
 export async function confirm(
   actor: Actor,
@@ -50,12 +53,27 @@ export async function confirm(
 ): Promise<Event> {
   const pending = state.pending;
   const hi = state.language === "hi";
+  const voice =
+    message.source === "voice" &&
+    pending?.step === 0 &&
+    !!pending.voiceChallenge &&
+    pending.voiceChallenge === message.voiceChallenge &&
+    pending.confirmationId === message.confirmationId;
+  if (voice && voiceDecision(message.text) === "reject") {
+    delete state.pending;
+    return {
+      type: "message_completed",
+      text: "Preview dismissed. No order placed. Your cart is unchanged.",
+    };
+  }
   if (
     !pending ||
-    message.source !== "typed" ||
+    (message.source !== "typed" && !voice) ||
     message.confirmationId !== pending.confirmationId ||
     !(pending.step === 0
-      ? explicit.test(message.text)
+      ? voice
+        ? voiceDecision(message.text) === "approve"
+        : explicit.test(message.text)
       : message.text === pending.instruction)
   ) {
     return {

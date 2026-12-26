@@ -147,6 +147,7 @@ export const stateSchema = z.object({
       step: z.int(),
       steps: z.array(z.string()),
       instruction: z.string().optional(),
+      voiceChallenge: z.uuid().optional(),
     })
     .optional(),
 });

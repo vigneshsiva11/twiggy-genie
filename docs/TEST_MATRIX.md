@@ -281,3 +281,8 @@ Run `pnpm exec vitest run evaluation/meal-read.test.mjs` with the private test d
 
 The M6B.7 replay includes a speech insertion between ETA and delivery, a Devanagari food homophone and a numeric Hindi variant. The integration sequence checks that a later ₹400 request retains the earlier ₹350 ceiling. The दौसा numeric variant is constructed. The separate दोसा variant uses the captured natural Hindi spelling and ना हो ceiling. These replays measure interpretation of transcripts, not microphone or relistening reliability.
 Desktop and mobile checkout also exercise Keep order and Confirm cancellation inside the cart. A monitored Chrome session can dismiss native confirmation dialogs before the user sees them. The in-page choice leaves the server cancellation deadline unchanged.
+
+
+### M6B.7 continuous voice checkout
+
+The continuous checkout cases in tests/browser/voice.spec.ts simulate recognition and synthesis only. They use real authenticated HTTP, PostgreSQL and MCP. They exercise repeated callbacks, rejection, uncertain speech, explicit Stop, paused playback and gesture recovery. The private meal evaluation now exercises 14 inputs twice for typed and voice-labelled submissions. Tests with voice labels cannot measure human microphone accuracy.

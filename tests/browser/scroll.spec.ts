@@ -56,7 +56,7 @@ test("history follows only near the end, including during keyboard resize", asyn
       ),
     ).toBe(true);
   }
-  await button("Voice").tap();
+  await button("Voice settings").tap();
   await expect(button("Start recording")).toBeInViewport({ ratio: 1 });
   await expect
     .poll(() => history.evaluate((el) => el.clientHeight))

@@ -167,7 +167,7 @@ Repeat with a new UUID per turn. Try “Under ₹300”, “Add the first one”
 
 Read the POST response using fetch and a streaming UTF-8 decoder. Split complete events on a blank line, then parse the data line as JSON. A single network chunk can contain partial or multiple events. The stream starts with message_started, reports tool_started and tool_completed, and may emit cart_updated. Terminal events are message_completed, confirmation_required, clarification_required or error. Before streaming starts, request errors use the usual HTTP JSON envelope.
 
-On confirmation_required, show the preview and preserve its confirmationId. Only after the user types the requested response, send a **new** message with that ID, source "typed" and the exact text, such as "Yes, confirm." or "Order confirm karo". Never auto-echo instructions. Budget and high-value steps require their own displayed amount and code. A generic yes, an unrelated turn or a voice response cannot complete checkout. Use “Track my order” or “Mera order kaha hai?” after placement.
+On confirmation_required, show the preview and preserve its confirmationId. For typed checkout, after the user types the requested response, send a **new** message with that ID, source "typed" and the exact text, such as "Yes, confirm." or "Order confirm karo". Never auto-echo instructions. Budget and high-value steps require their own displayed amount and code. A generic yes or an unrelated turn cannot complete checkout. The continuous voice flow below requires a separate preview challenge. Use “Track my order” or “Mera order kaha hai?” after placement.
 
 Use the same messageId and identical fields only when retrieving a previous result. A changed payload conflicts. A busy conversation returns HTTP 409. After disconnect, inspect the cart and conversation before starting a new mutation. A database write already in flight can finish even after the connection closes.
 
@@ -187,9 +187,14 @@ Chat shows each tool by name with Running, Completed or Completion unconfirmed. 
 
 ### Voice ordering in Chat
 
-On HTTPS or localhost, open **Voice**, select English (India) or Hinglish and choose **Start recording**. Allow the microphone only if you want to use speech. Your browser may send audio to its speech service. Avoid private details. Stop speaking or press **Stop**, then review the draft. Check dish, quantity, negation, allergies and budget before sending. Edit mistakes or discard and record again. Choose **Send & listen** in the green Voice draft panel. With speech output off, choose **Send voice draft**. A Hindi recognizer may use Devanagari. Try English (India) for mixed speech if needed.
+Choose the speech language and **Start continuous voice**. The microphone closes while Genie speaks and restarts after playback in an active session. Say “Show dosa”, “Add the first one”, then “Preview order”. The simulation reads your items, delivery charge, total and saved address aloud. Use headphones in a private space. Browser speech services may process audio online. **Voice settings** contains one-shot recording, device options, draft review controls and the automatic submission preference.
 
-The reply can play aloud, including up to three choices. Use **Stop playback** or turn off **Read replies aloud** for privacy. If speech is blocked or unavailable, type in the same conversation. After a connection interruption, check the cart and use **Retry same message** instead of recording a second order. Checkout always requires separate typed approval.
+After the complete review say “confirm”, “haan order confirm kar do” or “हाँ ऑर्डर कन्फर्म करो”. Say “no” or “नहीं” to dismiss. Unclear decisions never approve. Extra spending acknowledgements require the separate displayed challenges. Successful placement stops the session. Say “Stop” while listening or use Stop session at any time. If browser permission or playback fails, use Resume session after correcting the problem. Request a fresh spoken preview if needed. Long recordings and uncertain edits require draft review.
+
+
+On HTTPS or localhost, select English (India) or Hinglish, open **Voice settings** and choose **Start recording**. Allow the microphone only if you want to use speech. Your browser may send audio to its speech service. Avoid private details. Stop speaking or press **Stop**, then review the draft. Check dish, quantity, negation, allergies and budget before sending. Edit mistakes or discard and record again. Choose **Send & listen** in the green Voice draft panel. With speech output off, choose **Send voice draft**. A Hindi recognizer may use Devanagari. Try English (India) for mixed speech if needed.
+
+The reply can play aloud, including up to three choices. Use **Stop playback** or turn off **Read replies aloud** for privacy. If speech is blocked or unavailable, type in the same conversation. After a connection interruption, check the cart and use **Retry same message** instead of recording a second order. One-shot recordings do not approve checkout.
 
 ### Hinglish voice selection
 

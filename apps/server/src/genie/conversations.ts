@@ -23,6 +23,7 @@ export const messageSchema = z.strictObject({
   text: z.string().trim().min(1).max(600),
   source: z.enum(["typed", "voice"]).default("typed"),
   confirmationId: z.uuid().optional(),
+  voiceChallenge: z.uuid().optional(),
 });
 export type Message = z.infer<typeof messageSchema>;
 function scope(actor: Actor, id: string) {

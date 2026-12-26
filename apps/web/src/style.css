@@ -1233,3 +1233,48 @@ dialog[open] {
   overscroll-behavior: contain;
   overflow-y: auto;
 }
+
+.voice-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  background: #f3f6ef;
+  border-radius: 12px;
+  padding: 8px;
+  max-height: 30dvh;
+  overflow: auto;
+  flex: 1 1 100%;
+}
+.voice-settings label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.voice .voice-settings button,
+.voice-session button {
+  min-height: 40px;
+}
+.voice > small:empty {
+  display: none;
+}
+.voice > small:not(:empty) {
+  flex: 1 1 100%;
+  font-size: 0.78rem;
+}
+.voice-session {
+  min-width: 0;
+}
+
+.voice-settings .record-once {
+  order: -1;
+}
+@media (max-height: 540px) {
+  .voice-settings {
+    order: -1;
+    max-height: 105px;
+  }
+  .voice:has(.voice-settings) {
+    align-content: flex-start;
+  }
+}

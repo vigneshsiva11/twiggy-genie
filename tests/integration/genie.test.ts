@@ -1437,3 +1437,75 @@ it("keeps voice search terms, delivery limits and prior caps across recognition 
     });
   }
 });
+
+it.each(["confirm", "haan order confirm kar do", "हाँ ऑर्डर कन्फर्म करो"])(
+  "binds spoken approval %s to one voice preview and replays one receipt",
+  async (phrase) => {
+    const { send, cart } = await chat();
+    await send("add D0001");
+    const { confirmationId, voiceChallenge } = (
+      await send("preview order", { source: "voice" })
+    ).data;
+    expect(voiceChallenge).toBeTruthy();
+    const voice = { source: "voice", confirmationId, voiceChallenge };
+    for (const text of [
+      "yes",
+      "maybe confirm",
+      "don't confirm",
+      "confirm?",
+      "confirm and add another",
+    ]) {
+      expect((await send(text, voice)).last.type).toBe(
+        "clarification_required",
+      );
+    }
+    expect(
+      (await send(phrase, { ...voice, voiceChallenge: randomUUID() })).last
+        .type,
+    ).toBe("clarification_required");
+    expect((await cart()).items).toHaveLength(1);
+    const messageId = randomUUID();
+    const receipt = await send(phrase, { ...voice, messageId });
+    expect(receipt.data.status).toBe("PLACED");
+    expect(await send(phrase, { ...voice, messageId })).toEqual(receipt);
+    expect((await send(phrase, voice)).last.type).toBe(
+      "clarification_required",
+    );
+    expect((await cart()).items).toHaveLength(0);
+  },
+);
+it("rejects changed and dismissed voice previews and preserves extra approvals", async () => {
+  const { send, cart, token } = await chat();
+  await send("add D0001");
+  async function preview() {
+    const { confirmationId, voiceChallenge } = (
+      await send("preview order", { source: "voice" })
+    ).data;
+    return { source: "voice", confirmationId, voiceChallenge };
+  }
+  const stale = await preview();
+  await call(token, "profile", "patch", { default_budget_rupees: 600 }).expect(
+    200,
+  );
+  expect((await send("confirm", stale)).data.code).toBe("CONFIRMATION_STALE");
+  const rejected = await preview();
+  expect((await send("nahi", rejected)).last.text).toMatch(/dismissed/);
+  expect((await send("confirm", rejected)).last.type).toBe(
+    "clarification_required",
+  );
+  await send("add 5 D0001");
+  const high = await preview();
+  const budget = await send("confirm", high);
+  expect(budget.data.instruction).toMatch(/^ACK BUDGET 2058/);
+  expect((await send(String(budget.data.instruction), high)).last.type).toBe(
+    "clarification_required",
+  );
+  const extra = await send(String(budget.data.instruction), {
+    confirmationId: high.confirmationId,
+  });
+  expect(extra.data.instruction).toMatch(/^APPROVE HIGH VALUE/);
+  expect((await send("confirm", high)).last.type).toBe(
+    "clarification_required",
+  );
+  expect((await cart()).items).toHaveLength(1);
+});

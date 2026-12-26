@@ -146,7 +146,11 @@ async function respond(
     }
   }
   if (mentionsAllergy && !resumed) state.unresolvedAllergy = true;
-  if (message.confirmationId || explicit.test(message.text)) {
+  if (
+    message.confirmationId ||
+    message.voiceChallenge ||
+    explicit.test(message.text)
+  ) {
     if (mentionsAllergy) return askAllergy();
     const result = await confirm(actor, message, state, signal, checkpoint);
     if (result.type === "message_completed")
@@ -279,20 +283,24 @@ async function respond(
           hard_budget_rupees,
         } = preview;
         emit(
-          prompt(state, {
-            items,
-            delivery,
-            restaurantId,
-            restaurant_name,
-            eta_minutes,
-            subtotal_rupees,
-            delivery_fee_rupees,
-            currency,
-            profile_budget_rupees,
-            hard_budget_rupees,
-            total_rupees,
-            warnings,
-          }),
+          prompt(
+            state,
+            {
+              items,
+              delivery,
+              restaurantId,
+              restaurant_name,
+              eta_minutes,
+              subtotal_rupees,
+              delivery_fee_rupees,
+              currency,
+              profile_budget_rupees,
+              hard_budget_rupees,
+              total_rupees,
+              warnings,
+            },
+            message.source === "voice",
+          ),
         );
       },
       tool: async (name, args) => {

@@ -92,87 +92,108 @@ it("validates compound requests and alternatives against independent delivery es
       400,
       30,
     ],
+    [
+      "Mujhe aaj lunch ke liye vegetarian dosa ya phir idli chahiye jo 35 minutes ke andar deliver ho sake. Total budget ₹ 450, sorry ₹350 delivery ke saath hai. Pehle sirf options dikhao, abhi order confirm mat karna.",
+      ["dosa", "idli"],
+      350,
+      35,
+    ],
+    [
+      "Dinner ke liye paneer or paratha mein se koi vegetarian option suggest karo jo 38 mins ke andar deliver ho sake. Budget 520 matlab 420 including delivery hai. Main select karne ke baad 2 portions add karungi, meri approval ke bina order place mat karna.",
+      ["paneer", "paratha"],
+      420,
+      38,
+    ],
+    [
+      "Mujhe breakfast ke liye idli ya vada chahiye, vegetarian hoon aur mujhe peanut se allergy hai. Agar 32 minutes ke andar delivery possible hai toh options dikhao. Budget ₹380 correction 320 delivery ke saath hai, cart mein kuch add mat karna.",
+      ["idli", "vada"],
+      320,
+      32,
+    ],
   ];
-  for (const [i, [s, terms, b, t]] of tests.entries()) {
-    const token = await fresh({ diet: "veg" });
-    const path =
-      "genie/conversations/" +
-      (await call(token, "genie/conversations", "post", {}).expect(201)).body
-        .conversationId +
-      "/messages";
-    calls.length = 0;
-    const send = async (text) =>
-      (
-        await call(token, path, "post", {
-          messageId: randomUUID(),
-          source: "voice",
-          text,
-        }).expect(200)
-      ).text
-        .split("\n")
-        .filter((l) => l.startsWith("data: "))
-        .map((l) => JSON.parse(l.slice(6)))
-        .at(-1);
-    const first = await send(s);
+  for (const source of ["typed", "voice"])
+    for (const [i, [s, terms, b, t]] of tests.entries()) {
+      const token = await fresh({ diet: "veg" });
+      const path =
+        "genie/conversations/" +
+        (await call(token, "genie/conversations", "post", {}).expect(201)).body
+          .conversationId +
+        "/messages";
+      calls.length = 0;
+      const send = async (text) =>
+        (
+          await call(token, path, "post", {
+            messageId: randomUUID(),
+            source,
+            text,
+          }).expect(200)
+        ).text
+          .split("\n")
+          .filter((l) => l.startsWith("data: "))
+          .map((l) => JSON.parse(l.slice(6)))
+          .at(-1);
+      const first = await send(s);
 
-    const choices = first.data?.choices ?? [];
-    const cart = (await call(token, "cart")).body;
-    const fees = new Map();
-    const expected = rows.filter((d) => {
-      const rad = Math.PI / 180,
-        x = d.lat * rad,
-        y = 12.9716 * rad;
-      const angle = Math.asin(
-        Math.sqrt(
-          Math.sin((x - y) / 2) ** 2 +
-            Math.cos(x) *
-              Math.cos(y) *
-              Math.sin(((d.lng - 77.5946) * rad) / 2) ** 2,
-        ),
+      const choices = first.data?.choices ?? [];
+      const cart = (await call(token, "cart")).body;
+      const fees = new Map();
+      const expected = rows.filter((d) => {
+        const rad = Math.PI / 180,
+          x = d.lat * rad,
+          y = 12.9716 * rad;
+        const angle = Math.asin(
+          Math.sqrt(
+            Math.sin((x - y) / 2) ** 2 +
+              Math.cos(x) *
+                Math.cos(y) *
+                Math.sin(((d.lng - 77.5946) * rad) / 2) ** 2,
+          ),
+        );
+        const minutes = d.prep_minutes + Math.ceil(31855 * angle);
+        const fee = Math.min(
+          50,
+          5 *
+            Math.ceil(Math.max(0, Math.round(12742000 * angle) - 10000) / 1000),
+        );
+        fees.set(d.id, fee);
+        return (
+          terms.some((q) => d.name.toLowerCase().includes(q)) &&
+          (!t || minutes <= t) &&
+          (!b || d.price + fee <= b) &&
+          (i !== 0 || d.spice_level <= 3) &&
+          (![1, 13].includes(i) || !d.allergens.includes("peanut"))
+        );
+      });
+      if (process.env.CATALOG_TRACE === "yes")
+        appendFileSync(
+          ".local/meal-audit.jsonl",
+          JSON.stringify({
+            i,
+            source,
+            parsed: parseMessage(s),
+            calls,
+            eligible: expected.length,
+            shown: choices.length,
+            reply: first.text,
+            cap: cart.hard_budget_rupees,
+          }) + "\n",
+        );
+      expect(first.type).toBe("message_completed");
+      expect(calls.map((c) => c.name)).toEqual(
+        terms.map(() => "search_restaurants"),
       );
-      const minutes = d.prep_minutes + Math.ceil(31855 * angle);
-      const fee = Math.min(
-        50,
-        5 * Math.ceil(Math.max(0, Math.round(12742000 * angle) - 10000) / 1000),
-      );
-      fees.set(d.id, fee);
-      return (
-        terms.some((q) => d.name.toLowerCase().includes(q)) &&
-        (!t || minutes <= t) &&
-        (!b || d.price + fee <= b) &&
-        (i !== 0 || d.spice_level <= 3) &&
-        (i !== 1 || !d.allergens.includes("peanut"))
-      );
-    });
-    if (process.env.CATALOG_TRACE === "yes")
-      appendFileSync(
-        ".local/meal-audit.jsonl",
-        JSON.stringify({
-          i,
-          parsed: parseMessage(s),
-          calls,
-          eligible: expected.length,
-          shown: choices.length,
-          reply: first.text,
-          cap: cart.hard_budget_rupees,
-        }) + "\n",
-      );
-    expect(first.type).toBe("message_completed");
-    expect(calls.map((c) => c.name)).toEqual(
-      terms.map(() => "search_restaurants"),
-    );
-    expect(calls.map((c) => c.args.q)).toEqual(terms);
-    expect(choices.length > 0).toBe(expected.length > 0);
-    for (const d of choices)
-      expect(
-        expected.some(
-          (row) =>
-            row.id === d.id &&
-            row.price + fees.get(row.id) === d.delivered_total_rupees,
-        ),
-      ).toBe(true);
-    expect(cart).toMatchObject({ items: [], hard_budget_rupees: b });
-    if (i === 0) expect(first.text).toMatch(/oil/i);
-    if (i === 1) expect(first.text).toMatch(/kal/i);
-  }
+      expect(calls.map((c) => c.args.q)).toEqual(terms);
+      expect(choices.length > 0).toBe(expected.length > 0);
+      for (const d of choices)
+        expect(
+          expected.some(
+            (row) =>
+              row.id === d.id &&
+              row.price + fees.get(row.id) === d.delivered_total_rupees,
+          ),
+        ).toBe(true);
+      expect(cart).toMatchObject({ items: [], hard_budget_rupees: b });
+      if (i === 0) expect(first.text).toMatch(/oil/i);
+      if (i === 1) expect(first.text).toMatch(/kal/i);
+    }
 }, 90000);

@@ -119,6 +119,8 @@ export function parseMessage(input: string): Intent | undefined {
     .toLowerCase()
     .trim()
     .replace(/[.!?।]+$/, "");
+  if (/^(?:ऑर्डर |आर्डर )?प्रीव्यू दिखाओ$/u.test(read))
+    return { language: "hi", action: "preview" };
   const meal = mealRead(read);
   if (meal) return meal;
   const base = read.replace(

@@ -28,6 +28,12 @@ async function open(page: Page, supported = true, evaluation = false) {
         document.body.dataset.starts = String(
           Number(document.body.dataset.starts ?? 0) + 1,
         );
+        if (document.body.dataset.queue) {
+          const queue = JSON.parse(document.body.dataset.queue) as string[];
+          const next = queue.shift();
+          document.body.dataset.queue = JSON.stringify(queue);
+          document.body.dataset.autoTranscript = next ?? "";
+        }
         if (document.body.dataset.autoTranscript) {
           const text = document.body.dataset.autoTranscript;
           queueMicrotask(() => {
@@ -90,6 +96,8 @@ async function open(page: Page, supported = true, evaluation = false) {
       value: {
         speak: (u: SpeechSynthesisUtterance) => {
           document.body.dataset.spoken = u.text;
+          if (u.text.startsWith("Simulated order"))
+            document.body.dataset.review = u.text;
           if (document.body.dataset.finishSpeech)
             queueMicrotask(() => {
               u.onend?.(new Event("end") as SpeechSynthesisEvent);
@@ -128,7 +136,7 @@ async function open(page: Page, supported = true, evaluation = false) {
     await page.getByLabel("Password").fill(randomUUID());
     await button("Create account").click();
   }
-  await button("Voice").click();
+  await button("Voice settings").click();
   return button;
 }
 
@@ -434,7 +442,7 @@ test("continuous session relistens after playback and stops on explicit pause", 
   page,
 }) => {
   const button = await open(page, true, true);
-  await page.getByText("Continuous voice", { exact: true }).click();
+
   await page.evaluate(() => {
     document.body.dataset.autoTranscript = "Show dosa";
     document.body.dataset.finishSpeech = "yes";
@@ -451,15 +459,13 @@ test("continuous session relistens after playback and stops on explicit pause", 
   await page.waitForTimeout(750);
   expect(await page.locator("body").getAttribute("data-starts")).toBe(starts);
   await button("Stop session").click();
-  await expect(
-    page.getByText("Continuous voice", { exact: true }),
-  ).toBeVisible();
+  await expect(button("Start continuous voice")).toBeVisible();
 });
 test("continuous session reviews cart edits and never auto-submits duplicates", async ({
   page,
 }) => {
   const button = await open(page, true, true);
-  await page.getByText("Continuous voice", { exact: true }).click();
+
   await page.evaluate(() => {
     document.body.dataset.autoTranscript = "add D0002";
   });
@@ -477,7 +483,7 @@ test("continuous sessions keep long capture through pauses and review the comple
 }) => {
   const button = await open(page, true, true);
   await page.getByLabel("Long request (50s)").check();
-  await page.getByText("Continuous voice", { exact: true }).click();
+
   await button("Start continuous voice").click();
   await expect(button("Stop")).toBeVisible();
   await expect(page.getByLabel("Message Genie")).toHaveValue("");
@@ -491,7 +497,7 @@ test("sound with no transcript retries only once in continuous mode", async ({
   page,
 }) => {
   const button = await open(page, true, true);
-  await page.getByText("Continuous voice", { exact: true }).click();
+
   await page.evaluate(() => {
     document.body.dataset.failure = "sound";
   });
@@ -500,4 +506,99 @@ test("sound with no transcript retries only once in continuous mode", async ({
   await page.waitForTimeout(900);
   await expect(page.locator("body")).toHaveAttribute("data-starts", "2");
   await expect(button("Send message")).toBeDisabled();
+});
+
+for (const decision of ["confirm", "नहीं", "maybe", "stop"]) {
+  test(
+    "continuous spoken preview handles " +
+      decision +
+      " without duplicate actions",
+    async ({ page }) => {
+      const button = await open(page, true, true);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/messages") && r.method() === "POST")
+          sent.push(r.postDataJSON().text);
+      });
+      await page.evaluate((decision) => {
+        document.body.dataset.finishSpeech = "yes";
+        document.body.dataset.queue = JSON.stringify([
+          "show dosa",
+          "add the first one",
+          "preview order",
+          decision,
+          ...(decision === "maybe" ? ["stop"] : []),
+        ]);
+      }, decision);
+      await button("Voice settings").click();
+      if (decision === "confirm")
+        await page.screenshot({ path: ".local/handsfree-ready.png" });
+      if (decision === "नहीं")
+        await page.setViewportSize({ width: 390, height: 844 });
+      await button("Start continuous voice").click();
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-review",
+        /1 times Dosa fixture 1.*Delivery fee 0 rupees.*Final total 343 rupees.*Deliver to .+, Bengaluru/,
+        { timeout: 20000 },
+      );
+      if (decision === "नहीं")
+        await page.screenshot({
+          path: ".local/handsfree-mobile.png",
+          mask: [page.locator(".paper small")],
+        });
+      if (decision === "confirm")
+        await expect(
+          page.getByText("Order placed.", { exact: true }),
+        ).toBeVisible();
+      else if (decision === "नहीं") {
+        await expect(page.getByText(/Preview dismissed/)).toBeVisible();
+        await button("Stop session").click();
+      } else await expect(button("Start continuous voice")).toBeVisible();
+      await expect(button("Start continuous voice")).toBeVisible();
+      const starts = await page.locator("body").getAttribute("data-starts");
+      await page.waitForTimeout(700);
+      expect(await page.locator("body").getAttribute("data-starts")).toBe(
+        starts,
+      );
+      expect(sent).toEqual([
+        "show dosa",
+        "add the first one",
+        "preview order",
+        ...(["confirm", "नहीं"].includes(decision) ? [decision] : []),
+      ]);
+      if (decision !== "confirm")
+        await expect(
+          page.getByText("Order placed.", { exact: true }),
+        ).toHaveCount(0);
+    },
+  );
+}
+
+test("blocked automatic restart requires an explicit gesture and never records over playback", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  await page.evaluate(() => {
+    document.body.dataset.queue = JSON.stringify(["Show dosa", "confirm"]);
+  });
+  await button("Start continuous voice").click();
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", /.+/);
+  await page.waitForTimeout(750);
+  await expect(page.locator("body")).toHaveAttribute("data-starts", "1");
+  await button("Pause session").click();
+  await page.evaluate(() => {
+    document.body.dataset.failure = "not-allowed";
+    delete document.body.dataset.queue;
+    delete document.body.dataset.autoTranscript;
+  });
+  await button("Resume session").click();
+  await expect(page.getByText("Voice session needs attention")).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(page.locator("body")).toHaveAttribute("data-starts", "2");
+  await page.evaluate(() => {
+    delete document.body.dataset.failure;
+  });
+  await button("Resume session").click();
+  await expect(page.locator("body")).toHaveAttribute("data-starts", "3");
+  await button("Stop session").click();
 });

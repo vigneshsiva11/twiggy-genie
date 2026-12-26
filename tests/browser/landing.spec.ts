@@ -62,7 +62,7 @@ for (const [width, height] of [
     await expect(page.locator(".answer .dish").first()).toBeVisible();
     await expect(page.locator(".venue").first()).toBeVisible();
     await fits();
-    await button("Voice").click();
+    await button("Voice settings").click();
     await expect(
       button("Start recording").or(
         page.getByText(/Speech recognition is unavailable/),
