@@ -100,3 +100,11 @@ A continuous voice session retries one empty recognition after sound. The existi
 Roman Hinglish and Devanagari budgeted discovery share the same constraint parser. Parse the diet, timing, cuisine, allergy, price and negative edit clauses separately before building the food query. A spoken oil restriction needs clarification because the catalog cannot verify oil-free preparation. For supported English preference pairs, try the second dish only when the first has no results and retain all hard filters.
 
 Delivery-inclusive and expedited searches set deliveryOnly so the authenticated default address constrains the search city. A restaurant brand on its own does not count as a dish match for these queries. Empty responses identify the food and limits and preserve checkout blocking while charges are unknown.
+
+### Long speech and review
+
+In apps/web/src/voice.tsx, the current recognition object owns callbacks. Replaced objects cannot submit results. Long mode consumes cumulative final results, waits up to six seconds after a speech-end hint for speech to resume and stops at 50 seconds. Some engines supply no pause hints. Press Stop on the recording when finished. Stop session cancels listening and playback. Segment confidence describes the browser candidate, never an individual word or a verified allergy. The original is separate from the editable draft. Long mode always requires review.
+
+The browser can process audio online. Twiggy sends the reviewed text to Genie. No new upload endpoint was added. The language setting requests an installed matching speech voice where possible. Chrome may substitute another voice. Long replies retain the full server text and speak just the first suggestion when the reply exceeds 160 characters. The full list stays on screen.
+
+In apps/server/src/genie/language.ts a standalone unnamed allergy attached to a supported search becomes a pending read. service.ts binds the confirmed ingredient to the authenticated session, consumes the read once and never resumes an edit. spoken-discovery.ts handles punctuation and explicit Hindi amounts. detailed.ts separates English meal and meeting clauses from the dish query. All paths still use the original MCP authorization and checkout checks.

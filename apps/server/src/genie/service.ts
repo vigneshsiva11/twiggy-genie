@@ -72,7 +72,7 @@ async function respond(
   let confirmed = "";
   if (state.unresolvedAllergy || suspect) {
     const ingredient = allergen.safeParse(
-      text.trim().replace(/^(?:पीनट|मूंगफली)$/, "peanut"),
+      text.trim().replace(/^(?:peanuts|पीनट|मूंगफली)[.!?।]?$/, "peanut"),
     );
     const answer = parseMessage(text);
     const confirmedAllergens = ingredient.success

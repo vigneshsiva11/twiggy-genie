@@ -128,3 +128,116 @@ it.each([
     }
   },
 );
+
+it.each([
+  [
+    "I need dinner before my class in thirty minutes. Show vegetarian idli under four hundred rupees including delivery and leave my cart unchanged.",
+    { q: "idli", maxEta: 30, maxPrice: 400, deliveryOnly: true },
+  ],
+  [
+    "Mujhe lunch ke liye vegetarian pulao chahiye. Peanut se allergy hai. Delivery ke saath maximum budget five hundred rupees hai. Cart mein add mat karo.",
+    { q: "pulao", maxPrice: 500, deliveryOnly: true },
+  ],
+  [
+    "मुझे आज रात के खाने के लिए शाकाहारी डोसा चाहिए। मुझे मूंगफली से एलर्जी है। डिलीवरी के साथ अधिकतम बजट तीन सौ रुपये है।",
+    { q: "dosa", maxPrice: 300, deliveryOnly: true },
+  ],
+  [
+    "मुझे शाकाहारी पुलाव चाहिए जो बीस मिनट के अंदर मिल जाए। डिलीवरी के साथ अधिकतम बजट चार सौ पचास रुपये है।",
+    { q: "pulao", maxPrice: 450, maxEta: 20, deliveryOnly: true },
+  ],
+] as const)(
+  "keeps spoken read constraints across sentence boundaries %s",
+  async (text, expected) => {
+    vi.stubEnv("GEMINI_API_KEY", undefined);
+    const token = await fresh({ diet: "veg", budget: 800 });
+    const prefix = "genie/conversations";
+    const { conversationId } = (
+      await call(token, prefix, "post", {}).expect(201)
+    ).body;
+    const calls: unknown[] = [];
+    const connect = adapter.connectTools;
+    vi.spyOn(adapter, "connectTools").mockImplementation(async (...input) => {
+      const sdk = await connect(...input);
+      return {
+        ...sdk,
+        call: async (name, args) => {
+          calls.push({ name, args });
+          return sdk.call(name, args);
+        },
+      };
+    });
+    await call(token, prefix + "/" + conversationId + "/messages", "post", {
+      text,
+      messageId: randomUUID(),
+      source: "voice",
+    }).expect(200);
+    expect(calls).toEqual([{ name: "search_restaurants", args: expected }]);
+    if (/allergy|एलर्जी/.test(text))
+      expect(parseMessage(text)?.allergens).toEqual(["peanut"]);
+    expect((await call(token, "cart").expect(200)).body.items).toEqual([]);
+  },
+);
+
+it.each([
+  [
+    "Show vegetarian idli under four hundred rupees including delivery. I have an allergy.",
+    "Peanuts",
+  ],
+  [
+    "Mujhe veg pulao chahiye delivery ke saath budget 400 hai lekin mujhe allergy hai.",
+    "Peanut se allergy hai",
+  ],
+  [
+    "मुझे शाकाहारी डोसा दिखाओ। डिलीवरी के साथ बजट चार सौ रुपये है और मुझे किसी चीज से एलर्जी है।",
+    "मुझे मूंगफली से एलर्जी है",
+  ],
+])("resumes an unnamed allergy read once for %s", async (text, answer) => {
+  vi.stubEnv("GEMINI_API_KEY", undefined);
+  const token = await fresh({ diet: "veg", budget: 800 });
+  const prefix = "genie/conversations";
+  const { conversationId } = (await call(token, prefix, "post", {}).expect(201))
+    .body;
+  const send = async (text: string) =>
+    (
+      await call(token, prefix + "/" + conversationId + "/messages", "post", {
+        text,
+        messageId: randomUUID(),
+        source: "voice",
+      }).expect(200)
+    ).text;
+  const first = await send(text);
+  expect(first).toContain("Saved search");
+  expect(first).not.toContain("tool_completed");
+  const next = await send(answer);
+  expect(next).toContain("search_restaurants");
+  expect(next).toContain("peanut");
+  expect(next).toContain("400");
+  expect(await send(answer)).not.toContain("search_restaurants");
+  expect((await call(token, "cart").expect(200)).body.items).toEqual([]);
+});
+
+it.each([
+  [
+    "Mujhe lunch mein vegetarian sandwich chahiye. Mujhe peanuts se allergy hai aur delivery thirty minutes ke andar chahiye. Sirf options dikhao.",
+    { query: "sandwich", filters: { maxEta: 30 } },
+  ],
+  [
+    "मुझे शाम के लिए शाकाहारी डोसा चाहिए। मुझे मूंगफली से एलर्जी है। सिर्फ विकल्प दिखाना अभी कुछ भी मत मंगाना।",
+    { query: "dosa" },
+  ],
+])(
+  "preserves explicit allergy without inventing a price for %s",
+  (text, expected) => {
+    const read = parseMessage(text);
+    expect(read).toMatchObject({
+      ...expected,
+      action: "search",
+      diet: "veg",
+      allergens: ["peanut"],
+      noAction: true,
+    });
+    expect(read?.budget).toBeUndefined();
+    expect(parseMessage(text + " Budget unknown")?.action).not.toBe("search");
+  },
+);

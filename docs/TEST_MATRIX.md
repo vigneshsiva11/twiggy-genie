@@ -209,3 +209,36 @@ Test a standalone peanut restriction followed by mixed-script and Hindi discover
 Routing tests cover Roman Hinglish budgets, spoken ETA, South Indian cuisine, Jain exclusion clauses, two English dish preferences and no-action endings. Authenticated tests check the saved delivery city, dish names, repeat exclusion enforcement and ambiguous oil wording. The MCP routing assertion for delivery-inclusive sandwich discovery requires deliveryOnly.
 
 Audio checks use local generated WAV files through native Chrome speech recognition. Compare raw drafts to the generated utterances before editing. Record corrected submissions separately and verify the terminal event, tool names, cart quantity, orders and playback event. Generated audio does not qualify as human acceptance.
+
+## M6B.5H-R3 implementation gate before multilingual acceptance
+
+| Layer | Audit | Implementation evidence |
+|---|---|---|
+| Capture | Partial, repaired | useVoice bounds long capture at 50 seconds, stops after six seconds following a browser speech-end hint, cancels quiet timers on speech and teardown, and ignores interim results. Chrome may end early. Review the ending. |
+| STT | Partial, browser fallback | English and Hindi browser engines accept mixed speech with variable accuracy. Three generated Hindi trials missed words. A separate server Gemini comparison on three generated clips took about two seconds each and corrupted a delivery qualifier. Adding an audio upload, quota dependency and separate processing consent was unjustified. Browser processing may be online. No new audio storage or model billing. |
+| Review | Partial, repaired | Original, alternatives and segment confidence stay in React during review. Marks indicate missing or low confidence, never inferred word scores. Edit the message or record again. Long mode requires review. |
+| Interpretation | Implemented | semantic.ts and provider.ts handle complex model reads with validation and bounded fallback. Integration tests exercise transient errors and deadlines. |
+| Reconciliation | Implemented for supported fields | service.ts and reconcile.ts preserve restrictions. A confirmed allergen can resume one saved discovery. Unverified edits need a fresh explicit instruction. Unknown fees block delivered checkout. |
+| Execution | Implemented | Real authenticated MCP integration and crash recovery tests passed. Chrome generated ER32 reached search_restaurants with veg and ₹400, warned about fees and left zero cart units and orders in PostgreSQL. |
+| Playback | Partial, repaired | Prefer installed matching voices. Browser suite passed 22/22 including continuous restart, pause, duplicate suppression and bounded no-transcript retry. ER32 started playback. Human audibility and pronunciation still need verification. |
+
+Implementation gate passed with reviewed browser fallback. This gate measures wiring and safety controls. It does not establish speech accuracy or human acceptance.
+
+### Generated speech baseline
+
+The first complete R3 run used real Chrome speech APIs and local authenticated Genie with synthetic PostgreSQL data. Gemini was disabled in the browser test server. Windows Zira generated English, eSpeak NG Hindi generated both Roman Hinglish and Hindi. The latter does not represent a native speaker. Recognition can run online. No human audio was used.
+
+| Language | Scenarios passing | Drafts / attempts | Normalized exact | End and restart / submitted |
+|---|---|---|---|---|
+| English | 6/10 | 15/15 | 2 | 15/15 |
+| Hinglish | 0/10 | 8/11 | 0 | 7/8 |
+| Hindi | 1/10 | 8/11 | 0 | 7/8 |
+
+The harness filled the intended text on 29 of 31 drafts before sending. No transcript was injected when recognition failed. The expected terminal or tool plus cart and order checks matched 16 of 31 submitted turns. This proxy cannot establish semantic accuracy. Of 17 clarifications, three initial unnamed allergy prompts and one ambiguous reference were expected. The remaining 13 missed the requested outcome. The English cart reached one, two, one and remained one on inspection. No order was observed. Two long readouts were interrupted. An earlier abandoned diagnostic run clicked Stop playback and was excluded.
+
+To reproduce, use tests/voice/long.mjs with the voice lab configuration, VOICE_LONG=yes, VOICE_MODE=synth and VOICE_GENERATED=yes. Place generated WAV files named by scenario and one-based step, for example E01-1.wav, under ignored .local/voice-generated. Use a disposable local synthetic database. The lab records original recognition separately, requires a real speech result, reviews generated text against the script and checks SSE, tools, PostgreSQL, speech end and browser restart. A restart event does not prove audible speech or acoustic echo prevention. Failure recovery for Gemini is covered separately by integration tests.
+
+Focused retest after the unnamed allergy, no-price allergy and long readout changes passed 6/7 scenarios. H01 and HD01 returned filtered biryani and finished speaking. H05 and HD10 returned no matches. E08 and H08 resumed the original capped discovery after a verified exclusion. HD08 saved its search, then timed out before a second draft. Nine submitted turns ended playback and restarted listening. Eight required scripted correction. Keep this separate from the initial 30. The test server disables Gemini, so these are fallback results. The full suite was not repeated on the final revision.
+
+Regression totals for this change were 114 unit, 217 integration, 63 security, eight web, 22 browser and 40 official intents. The long speech lab remains a separate diagnostic suite. Human acceptance remains open.
+HD08 isolated diagnostics with 3.1 and 7.5 seconds of additional settling time both showed speechstart then end without a result, followed by a retry with no draft before timeout. No second request was sent. In this case pause or stop and type the ingredient. The integration test verified the corrected Hindi reply resumes once.

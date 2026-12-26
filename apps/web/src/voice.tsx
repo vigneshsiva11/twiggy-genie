@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, VolumeX } from "lucide-react";
 
+type Candidate = { transcript: string; confidence?: number };
 interface Recognition {
+  onspeechend?: () => void;
   lang: string;
   continuous?: boolean;
   maxAlternatives?: number;
@@ -13,7 +15,7 @@ interface Recognition {
   onnomatch: () => void;
   onerror: (e: { error: string }) => void;
   onresult: (e: {
-    results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }>>;
+    results: ArrayLike<ArrayLike<Candidate> & { isFinal?: boolean }>;
   }) => void;
   start(): void;
   stop(): void;
@@ -61,6 +63,8 @@ export function useVoice(
   occupied: boolean,
   sendVoice: (text: string) => void,
 ) {
+  const stopping = useRef(false);
+  const quiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mic = useRef<Recognition | null>(null);
   const audio = useRef<SpeechSynthesisUtterance | null>(null);
   const [language, choose] = useState("en-IN");
@@ -68,6 +72,7 @@ export function useVoice(
   const [phase, change] = useState("");
   const [notice, report] = useState("");
   const [uncertain, flag] = useState(false);
+  const [parts, setParts] = useState<Candidate[][]>([]);
   const [versions, setVersions] = useState<string[]>([]);
   const [draft, review] = useState(false);
   const [playing, play] = useState(false);
@@ -161,6 +166,7 @@ export function useVoice(
   }
   function discard() {
     const current = mic.current;
+    clearTimeout(quiet.current);
     mic.current = null;
     change("");
     try {
@@ -179,6 +185,7 @@ export function useVoice(
       pending.current = false;
       audible.current = false;
       const current = mic.current;
+      clearTimeout(quiet.current);
       mic.current = null;
       try {
         current?.abort();
@@ -222,13 +229,24 @@ export function useVoice(
       current.lang = language;
       if ("maxAlternatives" in current) current.maxAlternatives = 3;
       let candidates: string[] = [];
+      let captured: Candidate[][] = [];
+      stopping.current = false;
       if (longRequest) current.continuous = true;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
       // Browser sound events are hints only. Never retain audio or auto-send.
       let heardSound = false;
       current.onsoundstart = current.onspeechstart = () => {
+        if (!valid()) return;
+        clearTimeout(quiet.current);
         heardSound = true;
+      };
+      current.onspeechend = () => {
+        if (!valid() || !longRequest || stopping.current) return;
+        clearTimeout(quiet.current);
+        quiet.current = setTimeout(() => {
+          if (valid() && !stopping.current) stopRecording();
+        }, 6000);
       };
       function noResult() {
         return heardSound
@@ -275,6 +293,7 @@ export function useVoice(
       let lowConfidence = false;
       const finish = () => {
         if (!valid()) return;
+        clearTimeout(quiet.current);
         mic.current = null;
         change("");
         if (!text) {
@@ -313,6 +332,7 @@ export function useVoice(
           latestSend.current(text);
           return;
         }
+        setParts(captured);
         setVersions(candidates);
         flag(lowConfidence);
         setText(text);
@@ -321,11 +341,19 @@ export function useVoice(
       current.onend = finish;
       current.onresult = ({ results }) => {
         if (!valid()) return;
-        text = Array.from(results, (r) => r[0]?.transcript.trim() ?? "")
+        const finals = Array.from(results).filter((r) => r.isFinal !== false);
+        if (!finals.length) return;
+        captured = finals.map((r) =>
+          Array.from(r, (a) => ({
+            transcript: a.transcript.trim(),
+            confidence: a.confidence,
+          })),
+        );
+        text = Array.from(finals, (r) => r[0]?.transcript.trim() ?? "")
           .filter(Boolean)
           .join(" ");
         // Vary one segment at a time. Only reviewed text goes to Genie.
-        const segments = Array.from(results, (r) =>
+        const segments = Array.from(finals, (r) =>
           Array.from(r)
             .slice(0, 3)
             .map((a) => a.transcript.trim()),
@@ -343,7 +371,7 @@ export function useVoice(
           }
         }
         candidates = [...choices];
-        lowConfidence = Array.from(results).some(
+        lowConfidence = finals.some(
           (r) => typeof r[0]?.confidence !== "number" || r[0].confidence < 0.75,
         );
         if (!longRequest) finish();
@@ -382,6 +410,11 @@ export function useVoice(
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = language;
+      const voices = window.speechSynthesis.getVoices?.() ?? [];
+      const voice =
+        voices.find((v) => v.lang.replace("_", "-") === language) ??
+        voices.find((v) => v.lang.split(/[-_]/)[0] === language.slice(0, 2));
+      if (voice) utterance.voice = voice;
       audio.current = utterance;
       utterance.onend = () => {
         if (audio.current === utterance) {
@@ -401,11 +434,16 @@ export function useVoice(
   function clear() {
     discard();
     silence();
+    setParts([]);
+    setVersions([]);
     review(false);
     report("");
     return ++playbackEpoch.current;
   }
   function stopRecording() {
+    if (stopping.current || !mic.current) return;
+    stopping.current = true;
+    clearTimeout(quiet.current);
     change("Transcribing…");
     try {
       mic.current?.stop();
@@ -512,6 +550,35 @@ export function useVoice(
               Edit individual words in the message box. Check allergies, amounts
               and negatives before sending.
             </p>
+            {parts.map((part, index) => (
+              <p key={index}>
+                Segment {index + 1} ·{" "}
+                {part.map(({ transcript, confidence }, rank) => {
+                  const known =
+                    typeof confidence === "number" &&
+                    Number.isFinite(confidence) &&
+                    confidence >= 0 &&
+                    confidence <= 1;
+                  const label =
+                    transcript +
+                    " (" +
+                    (known
+                      ? Math.round(confidence * 100) + "% confidence"
+                      : "confidence unavailable") +
+                    ")";
+                  return (
+                    <span key={rank}>
+                      {rank > 0 ? " / " : ""}
+                      {rank === 0 && (!known || confidence < 0.75) ? (
+                        <mark>{label}</mark>
+                      ) : (
+                        label
+                      )}
+                    </span>
+                  );
+                })}
+              </p>
+            ))}
             {versions.map((v, i) => (
               <button
                 key={v}

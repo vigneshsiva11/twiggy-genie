@@ -25,6 +25,9 @@ const words = new Map(
     होना: "hona",
     बिरयानी: "biryani",
     बिरियानी: "biryani",
+    जो: "jo",
+    जाए: "sake",
+    मिल: "aa",
     डोसा: "dosa",
     इडली: "idli",
     पनीर: "paneer",
@@ -99,10 +102,31 @@ export function spokenDiscovery(
   // Hindi script and Roman Hinglish share a clause grammar. Preserve the
   // existing conversational path for simpler commands and bare refinements.
   const hindi = /[\u0900-\u097f]/u.test(input);
+  const allergyRead =
+    !/\b(?:sau|hundred|rupees?|rupaye)\b|सौ|रुपये|₹/u.test(input) &&
+    /(?:allergy hai|एलर्जी है)/u.test(input) &&
+    /(?:chahiye|dikhao|चाहिए|दिखाओ)/u.test(input);
   const roman =
     /\b(?:chahiye|dikhao|mujhe)\b/.test(input) &&
     /\b(?:budget|maximum|adhiktam)\b/.test(input);
-  if ((!hindi && !roman) || !/बजट|budget|₹|maximum/.test(input)) return;
+  if (
+    !allergyRead &&
+    ((!hindi && !roman) || !/बजट|budget|₹|maximum/.test(input))
+  )
+    return;
+  input = input
+    .replace(/[.।](?=\s|$)/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(?:दोपहर|रात|सुबह|शाम) के खाने के लिए/g, " ")
+    .replace(/(?:दोपहर|रात|सुबह|शाम) के लिए/g, " ")
+    .replace(/(?:तीन|चार|दो|पाँच) सौ पचास(?= रुपये)/gu, (w) =>
+      String(
+        (["दो", "तीन", "चार", "पाँच"].indexOf(w.split(" ")[0]) + 2) * 100 + 50,
+      ),
+    )
+    .replace(/\s+/g, " ")
+    .trim();
   const spokenNumbers: Record<string, number> = {
     one: 1,
     two: 2,
@@ -224,11 +248,22 @@ export function spokenDiscovery(
     unclear.allergens = allergens;
     unclear.reviewDiscovery = "constraints";
   }
+  take(/ rakhna (?=aur )/);
   const price =
     take(
-      / (?:maximum |max )?(?:budget |under |within )₹?([1-9]\d{0,5})(?: rupees)?(?: hai)? /,
-    ) ?? take(/ ₹?([1-9]\d{0,5})(?: rupees)? ke andar /);
-  if (!price || Number(price[1]) > 100000) return unclear;
+      / (?:maximum |max )?(?:budget (?![0-9]+ ke andar)|under |within )₹?([1-9]\d{0,5})(?: rupees)?(?: hai)? /,
+    ) ?? take(/ (?:budget )?₹?([1-9]\d{0,5})(?: rupees)? ke andar /);
+  if (
+    price
+      ? Number(price[1]) > 100000
+      : !allergyRead ||
+        !allergens.length ||
+        /बजट|budget|₹|maximum|rupees|रुपये/.test(input)
+  )
+    return unclear;
+  take(/ (?:aur )?delivery (?=\d+ minutes? ke andar )/);
+  take(/ (?:abhi )?kuch (?:भी )?mat (?:मंगाना|जोड़ना|डालना) /);
+  take(/ (?:सिर्फ )?options दिखाना /);
   const eta = take(
     / (?:jo )?([1-9]\d{0,2}) minutes? (?:ke andar|mein)(?: aa sake)? /,
   );
@@ -243,7 +278,13 @@ export function spokenDiscovery(
     take(/ available hai (?:toh |to )?/);
   }
   take(/ (?:अगर पॉसिबल|agar possible) (?:तो|to) (?:दो|do) (?=jaldi delivery )/);
-  const preferFast = Boolean(take(/ (?:jaldi|fast|faster) delivery /));
+  take(
+    / (?:aur )?(?:agar )?possible ho (?:toh|to) (?=fast delivery prefer karo )/,
+  );
+
+  const preferFast = Boolean(
+    take(/ (?:aur )?(?:jaldi|fast|faster) delivery (?:prefer karo )?/),
+  );
   const fees = take(
     / (?:delivery (?:चार्जेस|चार्ज|charges?|fees?) (?:मिलने ki|मिलाकर|milakar|मिला कर)|delivery (?:ke|ki) (?:साथ|saath)|delivery (?:mila ke|milakar)|including delivery|delivery included) /,
   );
@@ -279,7 +320,7 @@ export function spokenDiscovery(
     if (dishes.has(w) || (grounded && proposal.split(" ").includes(w)))
       query.push(w);
     else if (
-      !/^(?:मुझे|आज|डिनर|लंच|लिए|ke|mujhe|aaj|dinner|lunch|liye|wale|sirf|chahiye|तो|to|मेरा|mera|अगर|पॉसिबल|agar|possible|हो|वाले|options|दिखाकर|dikhao|show|suggest|please|abhi|हैं)$/.test(
+      !/^(?:mere|breakfast|office|mein|मुझे|आज|डिनर|लंच|लिए|ke|mujhe|aaj|dinner|lunch|liye|wale|sirf|chahiye|तो|to|मेरा|mera|अगर|पॉसिबल|agar|possible|हो|वाले|options|दिखाकर|dikhao|show|suggest|please|abhi|हैं)$/.test(
         w,
       )
     )
@@ -303,7 +344,7 @@ export function spokenDiscovery(
     ...(missing ? { reviewDiscovery: "allergy" as const } : {}),
     language: "hi",
     query: query.join(" "),
-    budget: Number(price[1]),
+    ...(price ? { budget: Number(price[1]) } : {}),
     includesFees: Boolean(fees || uncertainFees),
     ...(missing ? { uncertainFields: ["allergen" as const] } : {}),
     noAction: true,

@@ -322,6 +322,13 @@ test("two network failures with late results, then a fresh on-device draft", asy
   await expect(page.locator("body")).toHaveAttribute("data-local", "yes");
   await button("Stop").click();
   await expect(page.getByText(/Low confidence/)).toBeVisible();
+  await page.getByText("Review alternatives", { exact: true }).click();
+  await expect(page.locator(".voice-versions mark")).toContainText(
+    "45% confidence",
+  );
+  await expect(page.locator(".voice-versions")).toContainText("30% confidence");
+  await page.getByLabel("Message Genie").fill("Show dosa");
+  await expect(page.locator(".voice-versions mark")).toContainText("add D0002");
   await button("Discard draft").click();
   expect(sent).toHaveLength(0);
 });

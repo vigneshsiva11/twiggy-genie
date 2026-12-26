@@ -526,8 +526,10 @@ function Workspace({
             : friendly(event);
         line.choices = event.data?.choices;
         if (live.current && turn.source === "voice") {
+          // Read every constraint and warning. Limit the optional menu list
+          // when the reply is already long so playback can finish in time.
           const options = line.choices
-            ?.slice(0, 3)
+            ?.slice(0, (line.reply?.length ?? 0) > 160 ? 1 : 3)
             .map((d) => d.name + " for " + d.price + " rupees")
             .join(". ");
           voice.speak(

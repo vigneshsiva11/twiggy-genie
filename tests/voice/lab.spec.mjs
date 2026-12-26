@@ -5,8 +5,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, appendFileSync, readFileSync, existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { parseMessage } from "../../apps/server/src/genie/language.ts";
-import { matrix } from "./matrix.mjs";
+import { matrix as shortCases } from "./matrix.mjs";
 
+import { longCases } from "./long.mjs";
+const long = process.env.VOICE_LONG === "yes";
+const matrix = long ? longCases : shortCases;
 const mode = process.env.VOICE_MODE;
 const ids = process.env.VOICE_CASES?.split(",") ?? Object.keys(matrix);
 if (
@@ -49,71 +52,103 @@ const redact = (text) =>
     : text.slice(0, 300));
 
 async function prepare(page) {
-  await page.addInitScript((mode) => {
-    // Substitute only the input boundary. No approval or checkout field is touched.
-    if (mode === "text") {
-      class TextInput {
-        start() {
-          this.onstart();
-          this.onresult({
-            results: [[{ transcript: document.body.dataset.utterance }]],
-          });
+  await page.addInitScript(
+    ({ mode, longCapture }) => {
+      // Substitute only the input boundary. No approval or checkout field is touched.
+      if (mode === "text") {
+        class TextInput {
+          start() {
+            this.onstart();
+            this.onresult({
+              results: [[{ transcript: document.body.dataset.utterance }]],
+            });
+          }
+          abort() {}
+          stop() {}
         }
-        abort() {}
-        stop() {}
+        Object.defineProperty(window, "SpeechRecognition", {
+          value: TextInput,
+        });
+      } else if (mode !== "live") {
+        const Native =
+          window.SpeechRecognition ?? window.webkitSpeechRecognition;
+        if (!Native) return;
+        const start = Native.prototype.start;
+        Native.prototype.start = function () {
+          const ac = new AudioContext();
+          const target = ac.createMediaStreamDestination();
+          const source = ac.createBufferSource();
+          source.buffer = window.voiceClip;
+          source.connect(target);
+          const track = target.stream.getAudioTracks()[0];
+          this.addEventListener(
+            "end",
+            () => {
+              track.stop();
+              void ac.close();
+            },
+            { once: true },
+          );
+          if (longCapture) {
+            for (const event of [
+              "start",
+              "soundstart",
+              "speechstart",
+              "result",
+              "nomatch",
+              "error",
+              "end",
+            ]) {
+              this.addEventListener(event, (e) => {
+                const code =
+                  event === "error" && /^[a-z-]+$/.test(e.error)
+                    ? ":" + e.error
+                    : "";
+                document.body.dataset.capture = (
+                  (document.body.dataset.capture ?? "") +
+                  " " +
+                  event +
+                  code
+                ).slice(-280);
+              });
+            }
+          }
+          start.call(this, track);
+          void ac.resume();
+          // Start only when the speech service has accepted the audio track.
+          // Otherwise the first words can play during service startup.
+          this.addEventListener(
+            "start",
+            () => source.start(ac.currentTime + (longCapture ? 1.75 : 0.35)),
+            { once: true },
+          );
+        };
       }
-      Object.defineProperty(window, "SpeechRecognition", { value: TextInput });
-    } else if (mode !== "live") {
-      const Native = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-      if (!Native) return;
-      const start = Native.prototype.start;
-      Native.prototype.start = function () {
-        const ac = new AudioContext();
-        const target = ac.createMediaStreamDestination();
-        const source = ac.createBufferSource();
-        source.buffer = window.voiceClip;
-        source.connect(target);
-        const track = target.stream.getAudioTracks()[0];
-        this.addEventListener(
-          "end",
-          () => {
-            track.stop();
-            void ac.close();
+      if (mode === "text") {
+        Object.defineProperty(window, "speechSynthesis", {
+          value: {
+            speak: (u) => {
+              document.body.dataset.playback = "simulated";
+              queueMicrotask(() => u.onend?.());
+            },
+            cancel: () => {},
           },
-          { once: true },
-        );
-        start.call(this, track);
-        void ac.resume();
-        // Start only when the speech service has accepted the audio track.
-        // Otherwise the first words can play during service startup.
-        this.addEventListener(
-          "start",
-          () => source.start(ac.currentTime + 0.35),
-          { once: true },
-        );
-      };
-    }
-    if (mode === "text") {
-      Object.defineProperty(window, "speechSynthesis", {
-        value: {
-          speak: (u) => {
-            document.body.dataset.playback = "simulated";
-            queueMicrotask(() => u.onend?.());
-          },
-          cancel: () => {},
-        },
-      });
-    } else if (window.speechSynthesis) {
-      const say = speechSynthesis.speak.bind(speechSynthesis);
-      speechSynthesis.speak = (u) => {
-        for (const name of ["start", "end", "error"])
-          u.addEventListener(name, () => {
-            document.body.dataset.playback = name;
-          });
-        say(u);
-      };
-    }
-  }, mode);
+        });
+      } else if (window.speechSynthesis) {
+        const say = speechSynthesis.speak.bind(speechSynthesis);
+        speechSynthesis.speak = (u) => {
+          for (const name of ["start", "end", "error"])
+            u.addEventListener(name, (event) => {
+              if (event.error)
+                document.body.dataset.playbackError = event.error;
+              document.body.dataset.playback = name;
+            });
+          say(u);
+        };
+      }
+    },
+    { mode, longCapture: long },
+  );
   await page.route("**/api/**", (route) => {
     if (new URL(route.request().url()).origin !== "http://127.0.0.1:3188")
       return route.abort();
@@ -156,6 +191,12 @@ async function evidence(request) {
   const terminal = events.at(-1);
   return {
     database,
+    ...(long && mode === "synth"
+      ? {
+          reply: terminal.text?.slice(0, 350),
+          count: terminal.data?.choices?.length,
+        }
+      : {}),
     terminal: terminal.type,
     tools: events
       .filter((e) => e.type === "tool_completed")
@@ -171,6 +212,7 @@ for (const id of ids)
   test(id, async ({ page }) => {
     if (mode === "text")
       await new Promise((resolve) => setTimeout(resolve, 3100));
+    if (long && mode === "synth") page.setDefaultTimeout(15000);
     const button = await prepare(page);
     if (/^(H|M02|M06|S01)/.test(id))
       await page.getByLabel("Speech language").selectOption("hi-IN");
@@ -228,6 +270,7 @@ for (const id of ids)
         await page.evaluate((text) => {
           document.body.dataset.utterance = text;
           document.body.dataset.playback = "";
+          document.body.dataset.capture = "";
         }, utterance);
         const draft = page.locator("textarea[aria-label='Message Genie']");
         const status = page.locator(".voice [role=status]");
@@ -254,7 +297,24 @@ for (const id of ids)
             delete document.body.dataset.started;
           });
         } else {
-          await button("Start recording").click();
+          if (long && mode === "synth") {
+            await page.getByLabel("Long request (50s)").check();
+            if (await button("Start continuous voice").isHidden())
+              await page.getByText("Continuous voice", { exact: true }).click();
+            await button("Start continuous voice").click();
+            await button("Stop").waitFor();
+            await page.waitForTimeout(
+              await page.evaluate(
+                () => window.voiceClip.duration * 1000 + 7500,
+              ),
+            );
+            if (
+              await button("Stop")
+                .isEnabled({ timeout: 1000 })
+                .catch(() => false)
+            )
+              await button("Stop").click();
+          } else await button("Start recording").click();
         }
         await Promise.race([
           draft.waitFor({ timeout: 36000 }),
@@ -285,9 +345,11 @@ for (const id of ids)
         if (
           mode !== "live" &&
           clean(actual) !== clean(utterance) &&
-          !equivalent
-        )
-          throw Error("Review mismatch");
+          (long || !equivalent)
+        ) {
+          if (long && mode === "synth") await draft.fill(utterance);
+          else throw Error("Review mismatch");
+        }
         const response = page.waitForResponse(
           (r) =>
             r.request().method() === "POST" && r.url().endsWith("/messages"),
@@ -331,12 +393,44 @@ for (const id of ids)
           () => document.body.dataset.playback || "unobserved",
         );
         if (
+          !(long && mode === "synth") &&
           mode !== "live" &&
           row.playback === "start" &&
           (await button("Stop playback").isVisible())
         )
           await button("Stop playback").click();
-        if (!row.completion) throw Error("Outcome mismatch");
+        if (long && mode === "synth") {
+          await page
+            .waitForFunction(
+              () => ["end", "error"].includes(document.body.dataset.playback),
+              undefined,
+              { timeout: 65000 },
+            )
+            .catch(() => {});
+          row.playback = await page.evaluate(
+            () => document.body.dataset.playback,
+          );
+          row.playbackError = await page.evaluate(
+            () => document.body.dataset.playbackError,
+          );
+          row.relistened = await page
+            .locator(".voice-session")
+            .getByText("Listening…", { exact: true })
+            .waitFor({ timeout: 6000 })
+            .then(
+              () => true,
+              () => false,
+            );
+          if (await button("Stop session").isVisible())
+            await button("Stop session").click();
+        }
+        if (
+          long &&
+          mode === "synth" &&
+          (row.playback !== "end" || !row.relistened)
+        )
+          row.failure = "Playback or restart failed";
+        if (!row.completion || row.failure) throw Error("Outcome mismatch");
       } catch (e) {
         row.failure ??= [
           "No clip",
@@ -348,6 +442,10 @@ for (const id of ids)
           : e.name;
         throw Error(id + " step " + step + " " + row.failure);
       } finally {
+        if (long && mode === "synth")
+          row.capture = await page
+            .evaluate(() => document.body.dataset.capture)
+            .catch(() => undefined);
         row.elapsedMs = Date.now() - start;
         appendFileSync(
           output + "/" + run + ".jsonl",

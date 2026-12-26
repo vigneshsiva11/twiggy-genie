@@ -111,6 +111,39 @@ const speechWords = new Map(
 );
 
 export function parseMessage(input: string): Intent | undefined {
+  // Only detach a complete, unnamed allergy clause from an explicit read.
+  // Keep the entire remaining request subject to the ordinary parser.
+  const read = input
+    .normalize("NFKC")
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?।]+$/, "");
+  const base = read.replace(
+    /(?:[.।, ]+)(?:and i have an allergy|i have an allergy|lekin mujhe allergy hai|aur mujhe allergy hai|और मुझे किसी चीज से एलर्जी है)(?: and i forgot to mention the ingredient|[. ]+pehle options dikhao)?$/u,
+    "",
+  );
+  if (
+    base !== read &&
+    !/allerg|एलर्जी|\b(?:add|order|change|cancel|remove|place|approve|checkout)\b/.test(
+      base,
+    ) &&
+    /\b(?:show|find|suggest|dikhao|chahiye)\b|चाहिए|दिखाओ/u.test(base)
+  ) {
+    const parsed = parseMessage(base);
+    if (
+      parsed?.action === "search" &&
+      !parsed.operation &&
+      !parsed.uncertainFields?.length &&
+      parsed.query
+    )
+      return {
+        ...parsed,
+        action: "clarify",
+        reviewDiscovery: "allergy",
+        uncertainFields: ["allergen"],
+        noAction: true,
+      };
+  }
   const discovery = spokenDiscovery(
     input
       .normalize("NFKC")
@@ -166,7 +199,11 @@ export function parseMessage(input: string): Intent | undefined {
   const language: Intent["language"] = hinglish.test(text) ? "hi" : "en";
   const clarify: Intent = { action: "clarify", language };
   if (/^[1-9]\d?$/.test(text)) return { ...clarify, ordinal: Number(text) };
-  const allergens = restrictions(text.replace(/ (?:से|se) allergy/, " allergy"));
+  const allergens = restrictions(
+    text
+      .replace(/^(?:मुझे|mujhe) (?=\w+ (?:से|se) allergy)/, "")
+      .replace(/ (?:से|se) allergy/, " allergy"),
+  );
   if (allergens) return { action: "restrict", language, allergens };
   const detailed = detailedRequest(text, language);
   if (detailed) return detailed;

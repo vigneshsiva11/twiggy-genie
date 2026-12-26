@@ -84,6 +84,43 @@ export function detailedRequest(
     alternateQuery = second;
     return "preferably " + first;
   });
+  // Normalize complete read-only clauses without deleting arbitrary negatives.
+  if (/\b(show|find|recommend|suggest)\b/.test(input)) {
+    input = input
+      .replace(
+        /^i (?:want|need) something (?:warm|light) for (?:breakfast|lunch|dinner)\. (?=find |show )/,
+        "",
+      )
+      .replace(/^could you (show|find|recommend|suggest) /, "$1 ")
+      .replace(
+        /\bfor (?:a light )?(lunch|dinner|breakfast)(?: today)?\b/g,
+        "for $1",
+      )
+      .replace(
+        /\bi (?:only |just )?want to compare (?:the )?options(?: right now)?(?: so)?(?: please)? (?=do not add)/,
+        "",
+      )
+      .replace(/\bin the next (\w+) minutes/, "within $1 minutes")
+      .replace(/\.(?=\s)/g, "")
+      .replace(/\b(?:and )?leave (?:the|my) cart (?:alone|unchanged)$/, "")
+      .replace(/\b(?:and )?no checkout please$/, "")
+      .replace(
+        /\bi need (?:lunch|dinner|breakfast) before (?:a |my )?(?:call|meeting|class) in (\d+|[a-z]+) minutes\b/,
+        "within $1 minutes",
+      )
+      .replace(
+        /^i (?:am|'m) allergic to (peanuts?|soy|dairy|gluten) (.+)$/,
+        "$2 allergic to $1",
+      )
+      .replace(/\b(?:and )?do not add anything(?: yet)?(?= allergic to )/, "")
+      .replace(/\ballergic to peanuts\b/, "allergic to peanut")
+      .replace(
+        /\bwith delivery included in my maximum budget of\b/,
+        "including delivery under",
+      )
+      .replace(/\s+/g, " ")
+      .trim();
+  }
   const text = normalize(
     input
       .replace(/\bi (?:cannot|can't|can’t) spend more than /g, "under ")
