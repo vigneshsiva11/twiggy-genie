@@ -133,14 +133,19 @@ export function spokenDiscovery(input: string): Intent | undefined {
         w,
       )
     )
-      return unclear;
+      return {
+        ...unclear,
+        reviewDiscovery: !tokens.some((t) => dishes.has(t))
+          ? "dish"
+          : "constraints",
+      };
   }
   if (
     !query.length ||
     query.length > 2 ||
     (query.length === 2 && !["masala", "paneer", "dal"].includes(query[0]))
   )
-    return unclear;
+    return { ...unclear, reviewDiscovery: "dish" };
   return {
     action: "search",
     language: "hi",

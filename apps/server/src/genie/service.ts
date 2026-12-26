@@ -50,7 +50,52 @@ async function respond(
   metrics: Metrics,
 ) {
   signal.throwIfAborted();
+  // Preserve uncertainty across turns, including provider errors. Never send
+  // a pending confirmation or an arbitrary model guess through this gate.
+  const text = message.text.normalize("NFKC").toLowerCase();
+  const suspect =
+    /से\s+अर्जी|\bse arji\b|(?:मुझे|मुझको|mujhe)\s+\S+\s+(?:एनर्जी|energy)\s+(?:है|hai)/iu.test(
+      text,
+    );
+  const mentionsAllergy = suspect || /एलर्जी|एलर्जि|\ballerg\w*\b/iu.test(text);
+  function askAllergy() {
+    state.unresolvedAllergy = true;
+    delete state.pending;
+    delete state.awaitingAdd;
+    delete state.replacementFor;
+    delete state.focus;
+    state.candidates = [];
+    emit({
+      type: "clarification_required",
+      text: /[\u0900-\u097f]|\b(?:mujhe|hai)\b/u.test(text)
+        ? "Kis ingredient se allergy hai? Ingredient ka naam aur ‘एलर्जी है’ boliye. Tab tak search aur order roke hain. Cart nahi badla."
+        : "Which ingredient are you allergic to? Say ‘I am allergic to’ followed by the ingredient. Search and ordering are paused. Cart unchanged.",
+    });
+  }
+  if (state.unresolvedAllergy || suspect) {
+    const answer = parseMessage(text);
+    if (
+      suspect ||
+      answer?.action !== "restrict" ||
+      !answer.allergens?.length ||
+      !mentionsAllergy ||
+      message.confirmationId
+    )
+      return askAllergy();
+    await tighten(actor, { allergens: answer.allergens });
+    delete state.unresolvedAllergy;
+    emit({
+      type: "message_completed",
+      text:
+        "Confirmed exclusion: " +
+        answer.allergens.join(", ") +
+        ". Please repeat your food request. Cart unchanged.",
+    });
+    return;
+  }
+  if (mentionsAllergy) state.unresolvedAllergy = true;
   if (message.confirmationId || explicit.test(message.text)) {
+    if (mentionsAllergy) return askAllergy();
     const result = await confirm(actor, message, state, signal, checkpoint);
     if (result.type === "message_completed")
       emit({ type: "cart_updated", data: { items: [], total_rupees: 0 } });
@@ -59,7 +104,24 @@ async function respond(
   }
   // Any unrelated turn breaks the link to a previous preview.
   delete state.pending;
-  const intent = await interpret(message.text, state, signal, metrics);
+  let intent: Intent;
+  try {
+    intent = await interpret(message.text, state, signal, metrics);
+  } catch (error) {
+    if (
+      mentionsAllergy &&
+      !signal.aborted &&
+      error instanceof Failure &&
+      error.code.startsWith("MODEL_")
+    )
+      return askAllergy();
+    throw error;
+  }
+  if (
+    mentionsAllergy &&
+    (intent.action === "clarify" || !intent.allergens?.length)
+  )
+    return askAllergy();
   signal.throwIfAborted();
   if (
     intent.action !== "clarify" &&
@@ -72,6 +134,7 @@ async function respond(
       requireFeeQuote: Boolean(intent.budget && intent.includesFees),
     });
   }
+  if (mentionsAllergy) delete state.unresolvedAllergy;
   const tools = await connectTools(actor, signal, checkpoint);
   try {
     await orchestrate({

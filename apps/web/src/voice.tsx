@@ -4,6 +4,7 @@ import { Mic, Square, VolumeX } from "lucide-react";
 interface Recognition {
   lang: string;
   continuous?: boolean;
+  maxAlternatives?: number;
   processLocally?: boolean;
   onsoundstart?: () => void;
   onspeechstart?: () => void;
@@ -67,6 +68,7 @@ export function useVoice(
   const [phase, change] = useState("");
   const [notice, report] = useState("");
   const [uncertain, flag] = useState(false);
+  const [versions, setVersions] = useState<string[]>([]);
   const [draft, review] = useState(false);
   const [playing, play] = useState(false);
   const [session, setSession] = useState<
@@ -216,6 +218,8 @@ export function useVoice(
       const current = new EngineClass();
       mic.current = current;
       current.lang = language;
+      if ("maxAlternatives" in current) current.maxAlternatives = 3;
+      let candidates: string[] = [];
       if (longRequest) current.continuous = true;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
@@ -274,6 +278,10 @@ export function useVoice(
           !longRequest &&
           automatic.current &&
           !lowConfidence &&
+          candidates.length === 1 &&
+          !/allerg|energy|nut|gluten|dairy|egg|soy|shellfish|without|avoid|free|bina|jain|vegan|vegetarian/i.test(
+            text,
+          ) &&
           /^(?:(?:show|find|search) (?:me )?(?:[a-z]+ ){0,2}[a-z]+|view cart|track order|[a-z]+ dikhao)[.!?]?$/i.test(
             text,
           ) &&
@@ -285,6 +293,7 @@ export function useVoice(
           latestSend.current(text);
           return;
         }
+        setVersions(candidates);
         flag(lowConfidence);
         setText(text);
         review(true);
@@ -295,6 +304,25 @@ export function useVoice(
         text = Array.from(results, (r) => r[0]?.transcript.trim() ?? "")
           .filter(Boolean)
           .join(" ");
+        // Vary one segment at a time. Only reviewed text goes to Genie.
+        const segments = Array.from(results, (r) =>
+          Array.from(r)
+            .slice(0, 3)
+            .map((a) => a.transcript.trim()),
+        );
+        const choices = new Set([text]);
+        for (const [i, segment] of segments.entries()) {
+          for (const option of segment.slice(1)) {
+            if (option && choices.size < 6)
+              choices.add(
+                segments
+                  .map((part, j) => (i === j ? option : part[0]))
+                  .filter(Boolean)
+                  .join(" "),
+              );
+          }
+        }
+        candidates = [...choices];
         lowConfidence = Array.from(results).some(
           (r) => typeof r[0]?.confidence !== "number" || r[0].confidence < 0.75,
         );
@@ -454,6 +482,27 @@ export function useVoice(
             {longRequest && !uncertain ? " · Check for missing words." : ""}
             {uncertain ? " · Low confidence. Check every word." : ""}
           </strong>
+          <details className="voice-versions">
+            <summary>
+              {versions.length > 1
+                ? "Review alternatives"
+                : "Original transcript"}
+            </summary>
+            <p>
+              Edit individual words in the message box. Check allergies, amounts
+              and negatives before sending.
+            </p>
+            {versions.map((v, i) => (
+              <button
+                key={v}
+                type="button"
+                disabled={blocked}
+                onClick={() => setText(v)}
+              >
+                {i === 0 ? "Original" : "Alternative " + i} · {v}
+              </button>
+            ))}
+          </details>
           <button
             type="button"
             onClick={() => {

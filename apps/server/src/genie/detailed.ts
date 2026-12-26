@@ -65,11 +65,20 @@ export function detailedRequest(
 ): Intent | undefined {
   const clarify: Intent = { action: "clarify", language };
   const fees =
-    /\b(?:(?:including|included in|after|with|plus) (?:all )?(?:delivery|fees|charges)|delivery (?:samet|mila ke|charges?|fees?)|all[- ]inclusive)\b/;
+    /\b(?:(?:including|included in|after|with|plus) (?:all )?(?:delivery|fees|charges)|delivery (?:samet|ke saath|mila ke|charges?|fees?)|all[- ]inclusive)\b/;
   // Link an explicit event countdown to an arrival request for that same
   // event. Preserve all intervening qualifiers for the normal safety grammar.
   const text = normalize(
     input
+      // Treat a homophone as an arrival verb only beside a timed delivery clause.
+      .replace(
+        /\b(?:can|will) (?:array|a ray|a ride) (?=(?:within|in|under) (?:\d+|[a-z]+) (?:minutes?|mins?)\b)/g,
+        "can arrive ",
+      )
+      .replace(
+        /\b(prefer|preferably|recommend|suggest) (?:your|their) /g,
+        "$1 ",
+      )
       .replace(/^i(?: am|'m) looking for\b/, "find")
       .replace(/\bi(?: would|'d) prefer\b/, "i prefer")
       .replace(
@@ -153,7 +162,7 @@ export function detailedRequest(
     .replace(/\b(?:my |mera )?budget (?:is |hai )?(?=\d+)/, "under ")
     .replace(/\b(\d+) (?:ka )?budget hai\b/, "under $1")
     .replace(
-      /\b(?:delivery (?:charges? )?(?:samet|mila ke)|(?:including|included in|with) (?:all )?(?:delivery|fees|charges)(?: charges?| fees?)?|all[- ]inclusive)\b/g,
+      /\b(?:delivery (?:charges? )?(?:samet|ke saath|mila ke)|(?:including|included in|with) (?:all )?(?:delivery|fees|charges)(?: charges?| fees?)?|all[- ]inclusive)\b/g,
       " ",
     )
     .replace(

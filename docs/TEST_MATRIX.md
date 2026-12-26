@@ -187,3 +187,9 @@ Browser tests use mocked recognition/TTS boundaries with real API, MCP and dispo
 Routing tests cover alternate dishes, Hindi numerals, allergy, ETA, conflicting budgets and negated edits. The Genie integration test checks one read-only search, ETA ranking, unchanged cart and allergy enforcement on a later addition. Transcript replay tests interpretation only. Repeat the human microphone check after deployment.
 
 Voice follow-up coverage includes ambiguous spoken allergens (no tools), switching to English meal preferences, explicit spending ceilings, ETA, fee warnings and unchanged cart. Verify real playback and relistening separately.
+
+### M6B.5H-R
+
+- Routing checks timed arrival homophones, possessives and different dishes.
+- Authenticated chat covers two corrupted Hindi allergy statements, Roman Hindi, unclear dish names, a provider 429, a later search, cart and preview blocking, explicit clarification and rejection of a conflicting addition.
+- Chrome tests alternative selection, restoration, editing and replay with simulated recognition. For human acceptance, compare the original and submitted drafts, result, audible playback and return to listening for each language. A safe clarification does not complete a discovery task.

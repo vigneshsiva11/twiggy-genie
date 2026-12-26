@@ -192,8 +192,16 @@ async function search(ctx: Context) {
     f?.maxEta && "≤" + f.maxEta + " min",
     ctx.state.budget && "≤₹" + ctx.state.budget,
   ].filter(Boolean);
-  const detail =
-    !choices.length && limits.length ? " (" + limits.join(", ") + ")" : "";
+  const restrictions = [
+    ctx.intent.diet,
+    ...(ctx.intent.allergens ?? []).map(
+      (a) => say(ctx, "excluding ", "bina ") + a,
+    ),
+    ...limits,
+  ].filter(Boolean);
+  const detail = restrictions.length
+    ? " (" + restrictions.join(", ") + ")"
+    : "";
   const intro = alternative
     ? say(
         ctx,
@@ -474,9 +482,11 @@ export async function orchestrate(ctx: Context): Promise<void> {
     ctx.emit({
       type: "clarification_required",
       text:
-        intent.reviewDiscovery === "allergy"
-          ? "Kis ingredient se allergy hai? Dish aur allergy ka naam check karke poori request dobara bhejein. Cart mein kuch nahi badla."
-          : "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
+        intent.reviewDiscovery === "dish"
+          ? "Kaunsi dish chahiye? Draft mein dish ka naam theek karke poori request bhejein. Cart mein kuch nahi badla."
+          : intent.reviewDiscovery === "allergy"
+            ? "Kis ingredient se allergy hai? Dish aur allergy ka naam check karke poori request dobara bhejein. Cart mein kuch nahi badla."
+            : "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
     });
     return;
   }

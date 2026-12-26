@@ -166,7 +166,7 @@ export function parseMessage(input: string): Intent | undefined {
   const language: Intent["language"] = hinglish.test(text) ? "hi" : "en";
   const clarify: Intent = { action: "clarify", language };
   if (/^[1-9]\d?$/.test(text)) return { ...clarify, ordinal: Number(text) };
-  const allergens = restrictions(text);
+  const allergens = restrictions(text.replace(/ (?:से|se) allergy/, " allergy"));
   if (allergens) return { action: "restrict", language, allergens };
   const detailed = detailedRequest(text, language);
   if (detailed) return detailed;

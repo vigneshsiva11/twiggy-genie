@@ -1123,5 +1123,22 @@ nav button[aria-current] {
 }
 .voice-session strong {
   flex: 1 1 110px;
-  font-size: .875rem;
+  font-size: 0.875rem;
+}
+
+.voice-versions[open] {
+  flex-basis: 100%;
+  max-height: 22dvh;
+  overflow: auto;
+}
+.voice-versions summary {
+  cursor: pointer;
+}
+.review-bar .voice-versions button {
+  display: block;
+  white-space: normal;
+  height: auto;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
 }

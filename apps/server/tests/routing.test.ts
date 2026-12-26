@@ -160,3 +160,21 @@ it("does not choose between two explicit alternatives", () => {
     )?.action,
   ).toBe("clarify");
 });
+it.each(["sandwich", "paneer wrap", "idli"])(
+  "grounds timed speech homophones for %s",
+  (dish) => {
+    expect(
+      parseMessage(
+        "I am looking for vegetarian lunch that can array within 30 minutes I would prefer your " +
+          dish +
+          " or something light and I don't want to spend more than 400 including delivery just show me the option for now",
+      ),
+    ).toMatchObject({
+      query: dish,
+      diet: "veg",
+      budget: 400,
+      includesFees: true,
+      filters: { maxEta: 30 },
+    });
+  },
+);

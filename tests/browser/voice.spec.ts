@@ -71,7 +71,12 @@ async function open(page: Page, supported = true, evaluation = false) {
           this.onend();
           return;
         }
-        const results = [[{ transcript: "add D0002", confidence: 0.45 }]];
+        const results = [
+          [
+            { transcript: "add D0002", confidence: 0.45 },
+            { transcript: "add D0003", confidence: 0.3 },
+          ],
+        ];
         this.onresult({ results });
         this.onresult({ results });
       }
@@ -165,6 +170,12 @@ test("review, correct and replay a lost voice turn without adding twice", async 
   await expect(page.locator("body")).toHaveAttribute("data-language", "hi-IN");
   await button("Stop").click();
   const input = page.getByLabel("Message Genie");
+  await expect(input).toHaveValue("add D0002");
+  expect(sent).toHaveLength(0);
+  await page.getByText("Review alternatives", { exact: true }).click();
+  await page.getByRole("button", { name: /Alternative 1/ }).click();
+  await expect(input).toHaveValue("add D0003");
+  await page.getByRole("button", { name: /Original ·/ }).click();
   await expect(input).toHaveValue("add D0002");
   expect(sent).toHaveLength(0);
   await input.fill("add D0001");

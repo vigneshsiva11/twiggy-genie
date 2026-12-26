@@ -999,6 +999,12 @@ it("asks for an unclear voice allergen, then searches in English with no stale l
   const unclear = await send("मुझे पनीर रैप चाहिए पीने से एलर्जी है बजट 350 है", voice);
   expect(unclear.last.text).toContain("Kis ingredient");
   expect(unclear.events.some((e) => e.type === "tool_started")).toBe(false);
+  const blocked = await send("Show sandwiches", voice);
+  expect(blocked.last.type).toBe("clarification_required");
+  expect(blocked.events.some((e) => e.type === "tool_started")).toBe(false);
+  expect((await send("I am allergic to peanuts", voice)).last.text).toContain(
+    "Confirmed exclusion",
+  );
   const result = await send(
     "I am looking for an vegetarian lunch that can arrive within 30 minutes I would prefer a sandwich or something light and I do not want to spend more than 400 including delivery just show me the option for now",
     voice,
@@ -1009,5 +1015,80 @@ it("asks for an unclear voice allergen, then searches in English with no stale l
   expect(calls.length).toBeGreaterThan(0);
   for (const call of calls)
     expect(call.data).toEqual({ name: "search_restaurants" });
+  expect(await cart()).toEqual(before);
+});
+it.each([
+  "मुझे वेजिटेरियन बिरयानी चाहिए मुझे पीएचसी एनर्जी है डिलीवरी कॉस्ट की साथ मेरा मैक्सिमम बजट 400 है जल्दी डिलीवरी ऑप्शन वाले देखा है अभी कार्ड में कुछ ऐड मत करना",
+  "मुझे वेजीटेरियन देनी चाहिए मुझे पीनट से अर्जी है डिलीवरी के साथ मेरा मैक्सिमम बजट 400 है जल्दी डिलीवरी ऑप्शन वाले दिखा हो अभी कार्ड मैं कुछ ऐड मत करना",
+  "Mujhe lunch ke liye veg pulao chahiye peanut se arji hai under 380",
+])(
+  "holds ambiguous speech until explicit allergy resolution %#",
+  async (text) => {
+    const { send, cart } = await chat();
+    const before = await cart();
+    const voice = { source: "voice" };
+    for (const input of [
+      text,
+      "Show vegetarian snacks under 350",
+      "yes",
+      "add D0001",
+      "preview my cart",
+    ]) {
+      const r = await send(input, voice);
+      expect(r.last.type).toBe("clarification_required");
+      expect(r.events.some((e) => e.type === "tool_started")).toBe(false);
+    }
+    expect((await send("पीनट से एलर्जी है", voice)).last.text).toContain(
+      "Confirmed exclusion",
+    );
+    expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
+    expect(await cart()).toEqual(before);
+  },
+);
+it("runs the noisy English voice search through authenticated MCP", async () => {
+  const { send, cart } = await chat();
+  const before = await cart();
+  const r = await send(
+    "I am looking for vegetarian lunch that can array within 30 minutes I would prefer your sandwich or something light and I don't want to spend more than 400 including delivery just show me the option for now",
+    { source: "voice" },
+  );
+  expect(r.last.type).toBe("message_completed");
+  expect(r.last.text).toContain("Checkout blocked");
+  expect(r.events).toContainEqual({
+    type: "tool_started",
+    data: { name: "search_restaurants" },
+  });
+  expect(await cart()).toEqual(before);
+});
+it("retains an unresolved allergy when interpretation is unavailable", async () => {
+  const { send } = await chat();
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  const unavailable = vi.fn(async () => new Response("", { status: 429 }));
+  vi.stubGlobal("fetch", unavailable);
+  const first = await send(
+    "Show lunch with an allergy to an unknown ingredient",
+    { source: "voice" },
+  );
+  expect(unavailable).toHaveBeenCalledTimes(1);
+  expect(first.last.type).toBe("clarification_required");
+  expect((await send("show dosa")).last.text).toContain("Which ingredient");
+  expect(unavailable).toHaveBeenCalledTimes(1);
+});
+it("clarifies a lost dish then handles Roman Hindi with delivered limits", async () => {
+  const { send, cart } = await chat();
+  const before = await cart();
+  const voice = { source: "voice" };
+  expect((await send("मुझे वेज झलरी चाहिए बजट ₹250", voice)).last.text).toContain(
+    "Kaunsi dish",
+  );
+  const r = await send(
+    "Mujhe veg idli dikhao delivery ke saath 350 ke andar 25 minutes mein abhi kuch add mat karna",
+    voice,
+  );
+  expect(r.last.type).toBe("message_completed");
+  expect(r.last.text).toContain("≤25 min");
+  expect(r.last.text).toContain("≤₹350");
+  expect(r.last.text).toContain("Fees verify");
   expect(await cart()).toEqual(before);
 });

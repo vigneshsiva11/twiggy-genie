@@ -77,3 +77,9 @@ Gemini classification has a 20-second deadline across both attempts. Only HTTP 5
 `apps/server/src/genie/detailed.ts` handles read-only modifiers before the ordinary command grammar. It distinguishes a stated ceiling from an approximate ranking target. The authenticated session keeps the tighter hard budget. A preferred dish may be omitted in a second search, disclosed in the reply, with the other filters preserved. A menu follow-up resolves only against displayed candidates. A combined no-match message describes the filters applied. It does not claim a unique cause without evidence.
 
 The catalog does not quote mandatory charges. Search results are preliminary dish prices. Migration `0003_fee_quote.sql` records a session requirement for an authoritative fee quote when a hard ceiling includes delivery. The shared checkout transaction checks the requirement for preview and placement. It refuses checkout while a quote is unavailable. The saved profile budget remains distinct. Run migrations before starting the new backend.
+
+### M6B.5H-R voice recovery
+
+Chrome can return several alternatives for each part of a recording. The review panel keeps the original draft and offers up to five alternatives, each varying a single segment. Selecting one replaces the draft. Review edits before sending. Browser support and candidate quality vary by device and language. No audio or alternative list goes to the Genie backend.
+
+The conversation stores an unresolved allergy flag in its existing JSON state. Ambiguous allergy speech clears pending selections and checkout intent. Genie waits for a standalone explicit restriction before accepting another request. The commerce service applies the restriction before the flag clears. This guard is conversation scoped. It cannot recover an allergy omitted entirely by speech recognition or change independent sessions. Delivery fees remain unverified.
