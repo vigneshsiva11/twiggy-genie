@@ -116,7 +116,7 @@ For acceptance, report first-take recognition, reviewed submissions, provider at
 
 ### Spoken review of a meal search
 
-In Voice settings, leave auto-send enabled and select **Read back supported meal searches for spoken review** before starting continuous voice. Use English (India) for Roman Hinglish, and leave the separate 50-second manual capture option off for a continuous checkout test. Allow microphone access in Chrome.
+In Voice settings, leave auto-send enabled and select **Read back supported meal searches for spoken review** before starting continuous voice. Use English (India) for Roman Hinglish, and enable Long request for multi-sentence input. When a complete supported draft is detected, a six-second quiet interval ends capture for review. After explicit search approval the session switches to short commands. Allow microphone access in Chrome.
 
 For a supported read-only meal request, listen to the complete draft. Say “send search” or “search now” only if the draft is accurate. Say “discard” to try again. Conflicting or low-confidence answers do not submit the draft. A search decision cannot authorize checkout. Unsupported drafts still need screen review and do not qualify as a hands-free pass.
 

@@ -378,6 +378,9 @@ export function useVoice(
             ) {
               resetReview();
               pending.current = true;
+              // The long draft has been explicitly reviewed. Listen for short
+              // selection, preview and approval turns for the rest of checkout.
+              setLongRequest(false);
               latestSend.current(search);
             } else {
               speak(
@@ -545,6 +548,20 @@ export function useVoice(
           }
         }
         candidates = [...choices];
+        // Some continuous recognizers omit speechend between final segments.
+        // End only a complete read-only draft after a quiet interval, never send it.
+        if (
+          current.continuous &&
+          spokenReview &&
+          automatic.current &&
+          sessionRef.current === "running"
+        ) {
+          clearTimeout(quiet.current);
+          if (mealRead(text))
+            quiet.current = setTimeout(() => {
+              if (valid() && !stopping.current) stopRecording();
+            }, 6000);
+        }
         lowConfidence = finals.some(
           (r) =>
             typeof r[0]?.confidence !== "number" ||

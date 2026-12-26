@@ -4,6 +4,8 @@ export function mealRead(text: string) {
   let s = text
     .normalize("NFKC")
     .toLowerCase()
+    .trim()
+    .replace(/^[“"‘']+|[”"’']+$/gu, "")
     .replace(/[,.;…!?।]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/₹\s+(?=\d)/g, "₹")
