@@ -117,6 +117,10 @@ async function discover(ctx: Context) {
       (a, b) => Math.abs(a.price - target) - Math.abs(b.price - target),
     );
   }
+  if (intent.preferFast)
+    relevant.sort(
+      (a, b) => (a.eta_minutes ?? Infinity) - (b.eta_minutes ?? Infinity),
+    );
   state.candidates = relevant.slice(0, 10);
   state.query = q;
   delete state.focus;
@@ -466,6 +470,13 @@ async function preview(ctx: Context) {
 export async function orchestrate(ctx: Context): Promise<void> {
   const { intent, state } = ctx;
   state.language = intent.language;
+  if (intent.reviewDiscovery) {
+    ctx.emit({
+      type: "clarification_required",
+      text: "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
+    });
+    return;
+  }
   if (intent.includesFees && intent.budget) state.includesFees = true;
   if (intent.budget !== undefined)
     state.budget = Math.min(state.budget ?? Infinity, intent.budget);

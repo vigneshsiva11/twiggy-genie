@@ -20,6 +20,8 @@ const constraints = z.strictObject({
   exactName: z.string().max(100).optional(),
 });
 export const intentSchema = z.strictObject({
+  preferFast: z.boolean().optional(),
+  reviewDiscovery: z.boolean().optional(),
   includesFees: z.boolean().optional(),
   preferredPrice: budget.optional(),
   preferredDish: z.boolean().optional(),

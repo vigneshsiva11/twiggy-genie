@@ -181,3 +181,7 @@ The regression cases in `apps/server/tests/reconcile.test.ts` cover softened cei
 Continuous voice is opt-in under Voice → Continuous voice. Enable auto-send if desired, then start the session. Clear high-confidence discovery phrases can be sent automatically. Other speech, including cart edits and uncertain recognition, appears as an editable draft. Each recognition instance is invalidated before submission, and existing message identifiers and server transactions handle retry safety. The microphone resumes only after processing and speech have ended, with a short release delay. Pause or Stop invalidates pending playback and aborts recognition. Navigation/unmount releases both resources. Recognition errors, no-speech or stalled output require an explicit resume to avoid retry loops.
 
 Browser tests use mocked recognition/TTS boundaries with real API, MCP and disposable PostgreSQL. The new cases exercise relistening after playback, pause/stop, and review of a cart edit while duplicate recognition callbacks arrive. Human microphone acceptance remains separate.
+
+### M6B.5H mixed-script voice discovery
+
+Routing tests cover alternate dishes, Hindi numerals, allergy, ETA, conflicting budgets and negated edits. The Genie integration test checks one read-only search, ETA ranking, unchanged cart and allergy enforcement on a later addition. Transcript replay tests interpretation only. Repeat the human microphone check after deployment.

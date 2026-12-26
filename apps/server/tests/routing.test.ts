@@ -96,3 +96,40 @@ it("links a spoken event countdown to arrival and keeps the delivery ceiling", (
     });
   }
 });
+it.each(["बिरयानी", "इडली", "पास्ता", "wrap"])(
+  "grounds mixed-script discovery for %s",
+  (dish) => {
+    const intent = parseMessage(
+      "आज मुझे वेजिटेरियन " +
+        dish +
+        " चाहिए पीनट से एलर्जी है डिलीवरी चार्जेस मिलाकर मेरा मैक्सिमम बजट ₹३५० है जल्दी डिलीवरी वाले ऑप्शन दिखाओ अभी कार्ड में कुछ ऐड मत करना",
+    );
+    expect(intent).toMatchObject({
+      action: "search",
+      language: "hi",
+      budget: 350,
+      includesFees: true,
+      preferFast: true,
+      diet: "veg",
+      allergens: ["peanut"],
+    });
+  },
+);
+it("keeps separate time and price ceilings", () => {
+  expect(parseMessage("जैन पुलाव दिखाओ २५ मिनट के अंदर बजट ₹450")).toMatchObject({
+    action: "search",
+    query: "pulao",
+    diet: "jain",
+    filters: { maxEta: 25 },
+    budget: 450,
+  });
+});
+it.each(["मशरूम से एलर्जी है", "ऐड करो", "बजट ₹200", "नहीं चाहिए"])(
+  "blocks unresolved constraints or edits %s",
+  (extra) => {
+    const text = "मुझे पास्ता चाहिए budget ₹500 " + extra;
+    const intent = parseMessage(text)!;
+    expect(intent.action).toBe("clarify");
+    expect(needsDiscoveryInterpretation(text, intent)).toBe(false);
+  },
+);

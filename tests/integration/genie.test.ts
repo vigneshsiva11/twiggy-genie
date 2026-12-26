@@ -969,3 +969,26 @@ it("uses the model for incomplete discovery and restores the stated cap before M
   expect(choices.every((choice) => choice.price <= 365)).toBe(true);
   expect((await cart()).items).toEqual([]);
 });
+it("searches on reviewed Hindi discovery without editing and enforces the allergy on follow-up", async () => {
+  const { send, cart } = await chat();
+  const before = await cart();
+  const result = await send(
+    "मुझे वेज डोसा चाहिए पीनट से एलर्जी है डिलीवरी के साथ बजट ₹500 है जल्दी डिलीवरी वाले ऑप्शन दिखाओ कार्ट में कुछ ऐड मत करना",
+    { source: "voice" },
+  );
+  expect(result.events.filter((e) => e.type === "tool_started")).toEqual([
+    { type: "tool_started", data: { name: "search_restaurants" } },
+  ]);
+  const choices = z
+    .array(z.object({ price: z.number(), eta_minutes: z.number() }))
+    .parse(result.data.choices);
+  expect(choices.length).toBeGreaterThan(0);
+  expect(
+    choices.every(
+      (d, i) =>
+        d.price <= 500 && (!i || choices[i - 1].eta_minutes <= d.eta_minutes),
+    ),
+  ).toBe(true);
+  expect(await cart()).toEqual(before);
+  expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
+});

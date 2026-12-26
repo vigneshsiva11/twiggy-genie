@@ -1,7 +1,13 @@
 import type { Intent } from "./contracts.js";
 
 export function needsDiscoveryInterpretation(text: string, intent: Intent) {
-  if (intent.operation || intent.ordinal || intent.dishId) return false;
+  if (
+    intent.reviewDiscovery ||
+    intent.operation ||
+    intent.ordinal ||
+    intent.dishId
+  )
+    return false;
   if (intent.action === "search")
     return /[.!?]\s+\S|\b(?:could|would|meeting|leaves|reaches|at most)\b/i.test(
       intent.query ?? "",

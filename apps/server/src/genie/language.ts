@@ -1,3 +1,4 @@
+import { spokenDiscovery } from "./spoken-discovery.js";
 import { detailedRequest } from "./detailed.js";
 import { conversational } from "./natural.js";
 import { allergen } from "../../../../packages/contracts/src/index.js";
@@ -110,6 +111,14 @@ const speechWords = new Map(
 );
 
 export function parseMessage(input: string): Intent | undefined {
+  const discovery = spokenDiscovery(
+    input
+      .normalize("NFKC")
+      .trim()
+      .toLowerCase()
+      .replace(/[.!?।]+$/, ""),
+  );
+  if (discovery) return discovery;
   let text = input
     .normalize("NFKC")
     .toLowerCase()
