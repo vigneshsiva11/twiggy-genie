@@ -14,7 +14,7 @@ export function voiceDecision(input: string) {
     return "reject";
   if (input.normalize("NFKC").includes("?")) return "unclear";
   if (
-    /^(?:(?:yes )?confirm(?: (?:my |the |this )?order)?|yes place (?:my|the|this) order|(?:haan |han )?(?:order )?confirm (?:karo|kar do)|(?:हाँ |हां )?(?:ऑर्डर |आर्डर )?(?:कन्फर्म|कंफर्म)(?: करो| कर दो)?|ऑर्डर पक्का करो)$/u.test(
+    /^(?:(?:yes )?confirm(?: (?:my |the |this )?order)?|yes place (?:my|the|this) order|(?:haan |han )?(?:order )?confirm (?:karo|kar do)|(?:हाँ |हां |येस |यस )?(?:ऑर्डर |आर्डर )?(?:कन्फर्म|कंफर्म)(?: करो| कर दो)?|ऑर्डर पक्का करो)$/u.test(
       words,
     )
   )

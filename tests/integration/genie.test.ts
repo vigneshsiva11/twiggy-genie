@@ -1445,6 +1445,7 @@ it.each([
   "Yes, place this order.",
   "haan order confirm kar do",
   "हाँ ऑर्डर कन्फर्म करो",
+  "येस कन्फर्म",
 ])(
   "binds spoken approval %s to one voice preview and replays one receipt",
   async (phrase) => {
@@ -1455,7 +1456,7 @@ it.each([
     ).data;
     expect(voiceChallenge).toBeTruthy();
     for (const source of ["typed", "voice"]) {
-      const unbound = await send("confirm", { source });
+      const unbound = await send(phrase, { source });
       expect(unbound.last.type).toBe("clarification_required");
       expect(unbound.last.text).toMatch(/preview/i);
     }

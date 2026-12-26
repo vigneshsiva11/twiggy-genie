@@ -41,7 +41,11 @@ async function open(page: Page, supported = true, evaluation = false) {
           );
           const results = [
             [
-              { transcript: text, confidence: 0.99 },
+              {
+                transcript: text,
+                confidence:
+                  document.body.dataset.zeroConfidence === text ? 0 : 0.99,
+              },
               ...(alternatives[text] ?? []).map((transcript) => ({
                 transcript,
                 confidence: 0.4,
@@ -634,9 +638,11 @@ test("misheard ordinal needs explicit consent and conflicting checkout alternati
       "happy first one",
       "yes",
       "preview order",
+      "येस कन्फर्म",
       "confirm",
       "Confirm the order.",
     ]);
+    document.body.dataset.zeroConfidence = "येस कन्फर्म";
     document.body.dataset.alternatives = JSON.stringify({
       "happy first one": ["add the first one"],
       confirm: ["no"],
