@@ -286,3 +286,9 @@ Desktop and mobile checkout also exercise Keep order and Confirm cancellation in
 ### M6B.7 continuous voice checkout
 
 The continuous checkout cases in tests/browser/voice.spec.ts simulate recognition and synthesis only. They use real authenticated HTTP, PostgreSQL and MCP. They exercise repeated callbacks, rejection, uncertain speech, explicit Stop, paused playback and gesture recovery. The private meal evaluation now exercises 14 inputs twice for typed and voice-labelled submissions. Tests with voice labels cannot measure human microphone accuracy.
+
+### M6B.7A/B
+
+- In tests/browser/voice.spec.ts, use duplicate speech callbacks, a misheard ordinal, an explicit answer, conflicting confirmation alternatives and then equivalent alternatives. Check the request sequence, one placement and microphone shutdown. Recognition and playback are simulated.
+- In tests/integration/genie.test.ts, verify that unbound confirmations cannot place an order or destroy a valid preview. Exercise English, Hindi and Hinglish, altered challenges, repeated messages, stale snapshots and additional approvals.
+- In evaluation/meal-read.test.mjs, compare 17 requests submitted twice (typed and voice-labelled) with independently filtered Bengaluru rows. The new cases check peanut exclusions, delivered pricing for two portions and North Indian Jain-friendly alternatives. Assert tool filters, eligible prices and unchanged carts. Human pronunciation and audible playback require a live check.

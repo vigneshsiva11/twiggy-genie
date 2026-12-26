@@ -110,6 +110,24 @@ it("validates compound requests and alternatives against independent delivery es
       320,
       32,
     ],
+    [
+      "Mujhe aaj raat ke liye kuch halka vegetarian khana chahiye, shayad idli ya rice-based dish. Lekin peanuts bilkul nahi hone chahiye. Delivery 30 minutes ke andar chahiye aur total bill delivery charges ke saath ₹420 se zyada nahi hona chahiye. Pehle options dikhao, cart mein kuch mat daalna.",
+      ["idli", "rice"],
+      420,
+      30,
+    ],
+    [
+      "Main aur mera friend dinner karne wale hain. Mujhe vegetarian khana chahiye aur usko spicy food pasand hai. Dono ke liye kuch suitable options suggest karo jo 45 minutes ke andar deliver ho sakein. Total budget ₹650 including delivery hai. Abhi order mat karna.",
+      [],
+      650,
+      45,
+    ],
+    [
+      "Kal lunch ke liye mujhe kuch North Indian khana chahiye, par onion aur garlic avoid karna hai. Agar paratha ya rice options available hain toh dikhao. Budget ₹480 delivery mila ke hai. Pehle sirf recommendations do, main baad mein quantity decide karunga.",
+      ["paratha", "rice"],
+      480,
+      null,
+    ],
   ];
   for (const source of ["typed", "voice"])
     for (const [i, [s, terms, b, t]] of tests.entries()) {
@@ -157,11 +175,14 @@ it("validates compound requests and alternatives against independent delivery es
         );
         fees.set(d.id, fee);
         return (
-          terms.some((q) => d.name.toLowerCase().includes(q)) &&
+          (!terms.length ||
+            terms.some((q) => d.name.toLowerCase().includes(q))) &&
           (!t || minutes <= t) &&
-          (!b || d.price + fee <= b) &&
+          (!b || (i === 15 ? 2 : 1) * d.price + fee <= b) &&
+          (i !== 15 || d.spice_level >= 3) &&
+          (i !== 16 || (d.jain_friendly && d.cuisine === "North Indian")) &&
           (i !== 0 || d.spice_level <= 3) &&
-          (![1, 13].includes(i) || !d.allergens.includes("peanut"))
+          (![1, 13, 14].includes(i) || !d.allergens.includes("peanut"))
         );
       });
       if (process.env.CATALOG_TRACE === "yes")
@@ -180,16 +201,33 @@ it("validates compound requests and alternatives against independent delivery es
         );
       expect(first.type).toBe("message_completed");
       expect(calls.map((c) => c.name)).toEqual(
-        terms.map(() => "search_restaurants"),
+        (terms.length ? terms : [undefined]).map(() => "search_restaurants"),
       );
-      expect(calls.map((c) => c.args.q)).toEqual(terms);
+      expect(calls.map((c) => c.args.q)).toEqual(
+        terms.length ? terms : [undefined],
+      );
+      if (i >= 14) {
+        expect(choices.length).toBeGreaterThan(0);
+        expect(first.text).not.toMatch(/Sirf restaurant|Only the restaurant/i);
+        for (const { args } of calls) {
+          expect(args).toMatchObject({
+            deliveryOnly: true,
+            maxPrice: i === 15 ? 325 : b,
+            ...(t ? { maxEta: t } : { cuisine: "north indian" }),
+            ...(i === 15 ? { portions: 2, minSpice: 3 } : {}),
+          });
+        }
+        if (i === 15) expect(first.text).toMatch(/alag diet/);
+        if (i === 16) expect(first.text).toMatch(/Jain-friendly/);
+      }
       expect(choices.length > 0).toBe(expected.length > 0);
       for (const d of choices)
         expect(
           expected.some(
             (row) =>
               row.id === d.id &&
-              row.price + fees.get(row.id) === d.delivered_total_rupees,
+              (i === 15 ? 2 : 1) * row.price + fees.get(row.id) ===
+                d.delivered_total_rupees,
           ),
         ).toBe(true);
       expect(cart).toMatchObject({ items: [], hard_budget_rupees: b });

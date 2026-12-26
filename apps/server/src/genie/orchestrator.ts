@@ -163,6 +163,14 @@ async function discover(ctx: Context) {
   return state.candidates;
 }
 async function search(ctx: Context) {
+  const group =
+    ctx.intent.noAction &&
+    ctx.intent.quantity === 2 &&
+    /\b(?:dono|do logon)\b/i.test(ctx.text);
+  if (group && !ctx.intent.query) {
+    delete ctx.state.query;
+    delete ctx.state.filters;
+  }
   let choices = await discover(ctx);
   if (
     ctx.intent.alternateQuery &&
@@ -261,7 +269,14 @@ async function search(ctx: Context) {
     !alternative &&
     query &&
     choices.length &&
-    !choices.some((d) => d.name.toLowerCase().includes(query));
+    !choices.some((d) => {
+      const name = d.name.toLowerCase();
+      return (
+        name.includes(query) ||
+        (ctx.intent.alternateQuery &&
+          name.includes(ctx.intent.alternateQuery.toLowerCase()))
+      );
+    });
   const text = indirect
     ? say(
         ctx,
@@ -311,6 +326,12 @@ async function search(ctx: Context) {
           )
       : "";
   const caveat = [
+    group
+      ? "Ek hi dish ke 2 portions ka total hai. Dono ki alag diet verify nahi hui. "
+      : "",
+    ctx.intent.diet === "jain" && /\bonion\b/i.test(ctx.text)
+      ? "Jain-friendly tag use kiya. Onion aur garlic ki alag ingredient list verify nahi hai. "
+      : "",
     /\bminutes? and daily including delivery\b/i.test(ctx.text)
       ? "These estimates are for one delivery only. "
       : "",

@@ -70,7 +70,18 @@ export function useVoice(
   occupied: boolean,
   sendVoice: (text: string, binding?: Binding) => void,
   preview?: Pending,
+  firstDish?: string,
 ) {
+  const clarifyAdd = useRef<string | undefined>(undefined);
+  const [recover, setRecover] = useState<{
+    text: string;
+    versions: string[];
+    parts: Candidate[][];
+  }>();
+  function resetAdd() {
+    clarifyAdd.current = undefined;
+    setRecover(undefined);
+  }
   const armed = useRef<Binding | undefined>(undefined);
   const previewRef = useRef(preview);
   previewRef.current = preview;
@@ -155,6 +166,7 @@ export function useVoice(
   }, [active, enabled, spoken, session]);
   function sessionState(next: typeof session) {
     if (next !== "running") {
+      resetAdd();
       armed.current = undefined;
       emptyRetried.current = false;
     }
@@ -339,6 +351,27 @@ export function useVoice(
             report("Microphone stopped.");
             return;
           }
+          const proposed = clarifyAdd.current;
+          if (proposed) {
+            resetAdd();
+            const yes = /^(?:yes|yes add it|haan|हाँ|हां)[.!।]?$/iu;
+            if (
+              !previewRef.current &&
+              proposed === firstDish &&
+              !lowConfidence &&
+              captured.length === 1 &&
+              captured[0].every((a) => yes.test(a.transcript))
+            ) {
+              pending.current = true;
+              latestSend.current("add " + proposed);
+            } else {
+              speak(
+                "Nothing added. Please say which option to add, or use the screen.",
+                playbackEpoch.current,
+              );
+            }
+            return;
+          }
           const bound = armed.current;
           if (bound) {
             if (!currentPreview(bound, previewRef.current)) {
@@ -350,8 +383,8 @@ export function useVoice(
             if (
               decision === "unclear" ||
               lowConfidence ||
-              candidates.length !== 1 ||
-              captured.length !== 1
+              captured.length !== 1 ||
+              captured[0].some((a) => voiceDecision(a.transcript) !== decision)
             ) {
               report(
                 "Nothing approved. Say confirm or no clearly, or use the on-screen form.",
@@ -365,6 +398,26 @@ export function useVoice(
             armed.current = undefined;
             pending.current = true;
             latestSend.current(text, bound);
+            return;
+          }
+          if (
+            !previewRef.current &&
+            firstDish &&
+            automatic.current &&
+            !longRequest &&
+            (/^(?:happy|appy|at|had) (?:the )?first (?:one|option)[.!]?$/i.test(
+              text,
+            ) ||
+              (/^add (?:the )?first one[.!]?$/i.test(text) &&
+                (lowConfidence || candidates.length !== 1)))
+          ) {
+            clarifyAdd.current = firstDish;
+            setRecover({ text, versions: candidates, parts: captured });
+            report("Did you mean add the first option?");
+            speak(
+              "Did you mean add the first option? Say yes or no.",
+              playbackEpoch.current,
+            );
             return;
           }
           if (
@@ -439,11 +492,16 @@ export function useVoice(
         }
         candidates = [...choices];
         lowConfidence = finals.some(
-          (r) => typeof r[0]?.confidence !== "number" || r[0].confidence < 0.75,
+          (r) =>
+            typeof r[0]?.confidence !== "number" ||
+            !Number.isFinite(r[0].confidence) ||
+            r[0].confidence < 0.75 ||
+            r[0].confidence > 1,
         );
         if (
           !longRequest ||
           armed.current ||
+          clarifyAdd.current ||
           /^(stop|pause|रुको|स्टॉप|bas karo)$/i.test(text)
         )
           finish();
@@ -511,6 +569,7 @@ export function useVoice(
     }
   }
   function clear() {
+    resetAdd();
     armed.current = undefined;
     discard();
     silence();
@@ -603,6 +662,21 @@ export function useVoice(
               ? "Paused"
               : "Voice session needs attention"}
         </strong>
+        {recover && (
+          <button
+            type="button"
+            onClick={() => {
+              stopSession("paused");
+              setParts(recover.parts);
+              setVersions(recover.versions);
+              flag(true);
+              setText(recover.text);
+              review(true);
+            }}
+          >
+            Edit transcript
+          </button>
+        )}
         <button
           type="button"
           onClick={() =>

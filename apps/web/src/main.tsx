@@ -364,6 +364,7 @@ function Workspace({
         binding?.voiceChallenge,
       ),
     snap?.conversation.state.pending,
+    snap?.conversation.state.candidates?.[0]?.id,
   );
   useEffect(() => {
     const viewport = window.visualViewport;

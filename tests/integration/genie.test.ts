@@ -1438,7 +1438,14 @@ it("keeps voice search terms, delivery limits and prior caps across recognition 
   }
 });
 
-it.each(["confirm", "haan order confirm kar do", "हाँ ऑर्डर कन्फर्म करो"])(
+it.each([
+  "confirm",
+  "Confirm the order.",
+  "Haan, confirm karo.",
+  "Yes, place this order.",
+  "haan order confirm kar do",
+  "हाँ ऑर्डर कन्फर्म करो",
+])(
   "binds spoken approval %s to one voice preview and replays one receipt",
   async (phrase) => {
     const { send, cart } = await chat();
@@ -1447,6 +1454,11 @@ it.each(["confirm", "haan order confirm kar do", "हाँ ऑर्डर क�
       await send("preview order", { source: "voice" })
     ).data;
     expect(voiceChallenge).toBeTruthy();
+    for (const source of ["typed", "voice"]) {
+      const unbound = await send("confirm", { source });
+      expect(unbound.last.type).toBe("clarification_required");
+      expect(unbound.last.text).toMatch(/preview/i);
+    }
     const voice = { source: "voice", confirmationId, voiceChallenge };
     for (const text of [
       "yes",

@@ -13,6 +13,7 @@ import {
   type State,
   type Intent,
 } from "./contracts.js";
+import { voiceDecision } from "../../../../packages/contracts/src/voice.js";
 import { confirm, explicit, prompt } from "./confirmation.js";
 import {
   checkpointFor,
@@ -149,11 +150,16 @@ async function respond(
   if (
     message.confirmationId ||
     message.voiceChallenge ||
-    explicit.test(message.text)
+    explicit.test(message.text) ||
+    voiceDecision(message.text) === "approve" ||
+    (state.pending && voiceDecision(message.text) === "reject")
   ) {
     if (mentionsAllergy) return askAllergy();
     const result = await confirm(actor, message, state, signal, checkpoint);
-    if (result.type === "message_completed")
+    if (
+      result.type === "message_completed" &&
+      (result.data as { status?: string } | undefined)?.status === "PLACED"
+    )
       emit({ type: "cart_updated", data: { items: [], total_rupees: 0 } });
     emit(result);
     return;

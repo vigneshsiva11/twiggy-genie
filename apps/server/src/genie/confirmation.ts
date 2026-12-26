@@ -78,9 +78,11 @@ export async function confirm(
   ) {
     return {
       type: "clarification_required",
-      text: hi
-        ? "Order place nahi hua. Preview dekh kar sahi response type karein."
-        : "No order placed. Review the current preview and type its exact response.",
+      text: !pending
+        ? "No active preview. Request an order preview first. No order placed."
+        : hi
+          ? "Order place nahi hua. Preview dekh kar sahi response type karein."
+          : "No order placed. Review the current preview and type its exact response.",
     };
   }
   signal.throwIfAborted();

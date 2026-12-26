@@ -36,12 +36,24 @@ async function open(page: Page, supported = true, evaluation = false) {
         }
         if (document.body.dataset.autoTranscript) {
           const text = document.body.dataset.autoTranscript;
+          const alternatives: Record<string, string[]> = JSON.parse(
+            document.body.dataset.alternatives ?? "{}",
+          );
+          const results = [
+            [
+              { transcript: text, confidence: 0.99 },
+              ...(alternatives[text] ?? []).map((transcript) => ({
+                transcript,
+                confidence: 0.4,
+              })),
+            ],
+          ];
           queueMicrotask(() => {
             this.onresult({
-              results: [[{ transcript: text, confidence: 0.99 }]],
+              results,
             });
             this.onresult({
-              results: [[{ transcript: text, confidence: 0.99 }]],
+              results,
             });
           });
         }
@@ -601,4 +613,52 @@ test("blocked automatic restart requires an explicit gesture and never records o
   await button("Resume session").click();
   await expect(page.locator("body")).toHaveAttribute("data-starts", "3");
   await button("Stop session").click();
+});
+test("misheard ordinal needs explicit consent and conflicting checkout alternatives require another turn", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST")
+      sent.push(r.postDataJSON().text);
+  });
+  await page.evaluate(() => {
+    document.body.dataset.finishSpeech = "yes";
+    document.body.dataset.queue = JSON.stringify([
+      "show dosa",
+      "happy first one",
+      "yes",
+      "preview order",
+      "confirm",
+      "Confirm the order.",
+    ]);
+    document.body.dataset.alternatives = JSON.stringify({
+      "happy first one": ["add the first one"],
+      confirm: ["no"],
+      "Confirm the order.": ["confirm", "yes confirm"],
+    });
+    const synth = window.speechSynthesis;
+    const say = synth.speak.bind(synth);
+    synth.speak = (u) => {
+      if (u.text.includes("Did you mean")) document.body.dataset.asked = "yes";
+      if (u.text.includes("Nothing approved"))
+        document.body.dataset.retried = "yes";
+      say(u);
+    };
+  });
+  await button("Voice settings").click();
+  await button("Start continuous voice").click();
+  await expect(page.getByText("Order placed.", { exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.locator("body")).toHaveAttribute("data-asked", "yes");
+  await expect(page.locator("body")).toHaveAttribute("data-retried", "yes");
+  await expect(button("Start continuous voice")).toBeVisible();
+  expect(sent).toEqual([
+    "show dosa",
+    expect.stringMatching(/^add D/),
+    "preview order",
+    "Confirm the order.",
+  ]);
 });
