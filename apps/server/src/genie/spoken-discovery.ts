@@ -39,6 +39,7 @@ const words = new Map(
     wraps: "wrap",
     sandwiches: "sandwich",
     डोसा: "dosa",
+    सिर्फ: "sirf",
     इडली: "idli",
     पनीर: "paneer",
     पुलाव: "pulao",
@@ -202,6 +203,11 @@ export function spokenDiscovery(
     !/\b(?:veg|vegetarian|shakahari|jain|delivery|allergy)\b/.test(input)
   )
     return;
+  // दौसा can also be a place. Only repair it in a food noun slot.
+  input = input.replace(
+    /(वेजीटेरियन|वेजिटेरियन|शाकाहारी|मसाला|वेज) दौसा(?= चाहिए| दिखाओ)/gu,
+    "$1 डोसा",
+  );
   const tokens = input
     .replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 2406))
     .replace(/₹\s*/g, "₹")
@@ -298,7 +304,7 @@ export function spokenDiscovery(
     return unclear;
   take(/ (?:aur )?delivery (?=\d+ minutes? ke andar )/);
   take(/ (?:abhi )?kuch (?:भी )?mat (?:मंगाना|जोड़ना|डालना) /);
-  take(/ (?:सिर्फ )?options दिखाना /);
+  take(/ (?:sirf )?options दिखाना /);
   const eta = take(
     / (?:aur )?(?:jo )?([1-9]\d{0,2}) minutes? (?:ke andar|mein)(?: aa sake)? /,
   );

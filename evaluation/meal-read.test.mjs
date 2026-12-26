@@ -68,6 +68,24 @@ it("validates compound requests and alternatives against independent delivery es
       400,
       30,
     ],
+    [
+      "I need vegetarian idli delivered within 38 minutes and daily including delivery under Rs 390 just show options",
+      ["idli"],
+      390,
+      38,
+    ],
+    [
+      "मुझे आज लंच के लिए वेजीटेरियन दौसा चाहिए डिलीवरी के साथ बजट 350 है सिर्फ ऑप्शन दिखाओ",
+      ["dosa"],
+      350,
+      null,
+    ],
+    [
+      "मुझे शाकाहारी दौसा चाहिए जो 30 मिनट में पहुंच जाए और डिलीवरी सहित कुल खर्च 400 रुपये से अधिक न हो",
+      ["dosa"],
+      400,
+      30,
+    ],
   ];
   for (const [i, [s, terms, b, t]] of tests.entries()) {
     const token = await fresh({ diet: "veg" });

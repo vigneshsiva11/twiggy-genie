@@ -1378,3 +1378,56 @@ it.each([
     expect(await cart()).toMatchObject({ items: [], hard_budget_rupees: cap });
   },
 );
+
+it("keeps voice search terms, delivery limits and prior caps across recognition variants", async () => {
+  const { send, cart } = await chat();
+  for (const [text, term, limit, eta] of [
+    [
+      "I need vegetarian Idli delivered within 38 minutes and daily including delivery under Rs 390 just show options",
+      "idli",
+      390,
+      38,
+    ],
+    [
+      "मुझे आज लंच के लिए वेजीटेरियन दौसा चाहिए डिलीवरी के साथ बजट 350 है सिर्फ ऑप्शन दिखाओ",
+      "dosa",
+      350,
+      0,
+    ],
+    [
+      "मुझे शाकाहारी दौसा चाहिए जो 30 मिनट में पहुंच जाए और डिलीवरी सहित कुल खर्च 400 रुपये से अधिक न हो",
+      "dosa",
+      350,
+      30,
+    ],
+    [
+      "मुझे शाकाहारी डोसा चाहिए जो तीस मिनट में पहुंच जाए और डिलीवरी सहित कुल खर्च चार सौ रुपये से अधिक न हो।",
+      "dosa",
+      350,
+      30,
+    ],
+  ] as const) {
+    const { last, data } = await send(text, { source: "voice" });
+    expect(last.type).toBe("message_completed");
+    expect(last.text).toContain(term);
+    const choices = z
+      .array(
+        z.object({
+          name: z.string(),
+          delivered_total_rupees: z.number(),
+          eta_minutes: z.number(),
+        }),
+      )
+      .parse(data.choices);
+    if (term === "dosa") expect(choices.length).toBeGreaterThan(0);
+    for (const d of choices) {
+      expect(d.name.toLowerCase()).toContain(term);
+      expect(d.delivered_total_rupees).toBeLessThanOrEqual(limit);
+      if (eta) expect(d.eta_minutes).toBeLessThanOrEqual(eta);
+    }
+    expect(await cart()).toMatchObject({
+      items: [],
+      hard_budget_rupees: limit,
+    });
+  }
+});

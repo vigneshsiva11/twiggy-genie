@@ -311,6 +311,9 @@ async function search(ctx: Context) {
           )
       : "";
   const caveat = [
+    /\bminutes? and daily including delivery\b/i.test(ctx.text)
+      ? "These estimates are for one delivery only. "
+      : "",
     /\bkal\b/i.test(ctx.text)
       ? "Yeh abhi ke estimates hain. Kal ki delivery schedule ya guarantee nahi kar sakta. "
       : "",
