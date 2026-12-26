@@ -275,8 +275,8 @@ The browser tests use a synthetic catalog. Voice regression uses scripted inputs
 
 ## M6B.7 cart and conversation UI
 
-Run `pnpm exec vitest run evaluation/meal-read.test.mjs` with the private test database. Ten multilingual searches use authenticated messaging and the MCP SDK. The independent catalog check prices open vegetarian Bengaluru dishes, filters time, spice and exclusions, checks displayed IDs and verifies the empty cart and active cap. Current estimates cannot promise future availability. The read-only cases use text with a voice source marker, so they do not measure speech recognition.
+Run `pnpm exec vitest run evaluation/meal-read.test.mjs` with the private test database. Eleven multilingual searches use authenticated messaging and the MCP SDK. The independent catalog check prices open vegetarian Bengaluru dishes, filters time, spice and exclusions, checks displayed IDs and verifies the empty cart and active cap. Current estimates cannot promise future availability. The read-only cases use text with a voice source marker, so they do not measure speech recognition.
 
 `tests/browser/budget.spec.ts` checks two successive limits, then a trusted change. It captures local Chrome screenshots at 1440×900, 1280×677, 820×900 and 390×480. The short mobile viewport approximates a keyboard.
 
-The M6B.7 replay includes a speech insertion between ETA and delivery, a Devanagari food homophone and a numeric Hindi variant. The integration sequence checks that a later ₹400 request retains the earlier ₹350 ceiling. The numeric variant is constructed. These replays measure interpretation of transcripts, not microphone or relistening reliability.
+The M6B.7 replay includes a speech insertion between ETA and delivery, a Devanagari food homophone and a numeric Hindi variant. The integration sequence checks that a later ₹400 request retains the earlier ₹350 ceiling. The दौसा numeric variant is constructed. The separate दोसा variant uses the captured natural Hindi spelling and ना हो ceiling. These replays measure interpretation of transcripts, not microphone or relistening reliability.

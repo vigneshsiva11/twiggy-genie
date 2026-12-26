@@ -39,6 +39,7 @@ const words = new Map(
     wraps: "wrap",
     sandwiches: "sandwich",
     डोसा: "dosa",
+    दोसा: "dosa",
     सिर्फ: "sirf",
     इडली: "idli",
     पनीर: "paneer",
@@ -123,7 +124,7 @@ export function spokenDiscovery(
     );
   input = input
     .replace(
-      /डिलीवरी सहित (?:कुल )?(?:खर्च|बजट) (.+?) (?:से अधिक न हो|से ज्यादा नहीं)(?=[।. ]|$)/u,
+      /डिलीवरी सहित (?:कुल )?(?:खर्च|बजट) (.+?) (?:से (?:अधिक|ज्यादा|ज़्यादा) (?:ना? हो|नहीं))(?=[।. ]|$)/u,
       "delivery ke saath budget $1",
     )
     .replace(/मिनट में (?:पहुंच|पहुँच) जाए/u, "मिनट के अंदर");
