@@ -7,13 +7,16 @@ export function mealRead(text: string): Intent | undefined {
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[,.;…!?।]+/g, " ")
+    .replace(/\s+/g, " ")
     .replace(/₹\s+(?=\d)/g, "₹")
+    .replace(/\bkuchh\b/g, "kuch")
+    .replace(/\bchahie\b/g, "chahiye")
     .replace(/\b(?:yaar|please|achcha|accha|achha|actually|umm|uh)\b/g, " ")
     .replace(/\b(?:mai|mein)(?= (?:choose|select|decide|quantity))/g, "main")
     .replace(/\b(?:min|mins|minute)\b/g, "minutes")
     .replace(/\b(?:ya phir|or)\b/g, "ya")
     .replace(
-      /\b(?:total bill|total budget) (delivery (?:charges )?ke saath )?(₹?\d+) se (?:zyada|jyada) nahi hona chahiye\b/g,
+      /\b(?:total bill|total budget) (delivery (?:charges )?ke saath )?(₹?\d+)(?: (?:rupaye|rupay|rupees?|rs))? se (?:zyada|jyada) nahi hona chahiye\b/g,
       "budget $2 $1",
     )
     .replace(/\b(?:sirf|bas) (?=options)/g, "sirf ")
@@ -25,7 +28,7 @@ export function mealRead(text: string): Intent | undefined {
   )
     return;
   const cap = s.match(
-    /\b(?:total budget|budget|total) ₹?(\d{1,6})(?: rupees| rupaye)?(?: hai)?(?: (?:matlab|sorry|mera matlab|correction) ₹?(\d{1,6}))?(?: ke andar)?/,
+    /\b(?:total budget|budget|total) ₹?(\d{1,6})(?: (?:rupaye|rupay|rupees?|rs))?(?: hai)?(?: (?:matlab|sorry|mera matlab|correction) ₹?(\d{1,6}))?(?: ke andar)?/,
   );
   const eta = s.match(/\b(\d{1,3}) minutes? (?:mein|ke andar)\b/);
   const food = s.match(

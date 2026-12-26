@@ -128,6 +128,18 @@ it("validates compound requests and alternatives against independent delivery es
       480,
       null,
     ],
+    [
+      "Mujhe aaj raat ke liye kuch halka vegetarian khana chahiye, shayad idli ya rice-based dish. Lekin peanuts bilkul nahi hone chahiye. Delivery 30 minutes ke andar chahiye aur total bill delivery charges ke saath 420 rupaye se zyada nahi hona chahiye. Pehle options dikhao, cart mein kuch mat daalna.",
+      ["idli", "rice"],
+      420,
+      30,
+    ],
+    [
+      "mujhe aaj raat ke liye Kuchh Halka vegetarian khana chahie,shayad idli ya rice-based dish. Lekin peanuts bilkul nahi hone chahiye,Delivery 30 minutes ke andar chahiye aur total bill delivery charges ke saath 420 rupaye se zyada nahi hona chahiye. Pehle options dikhao, cart mein kuch mat daalna.",
+      ["idli", "rice"],
+      420,
+      30,
+    ],
   ];
   for (const source of ["typed", "voice"])
     for (const [i, [s, terms, b, t]] of tests.entries()) {
@@ -182,7 +194,7 @@ it("validates compound requests and alternatives against independent delivery es
           (i !== 15 || d.spice_level >= 3) &&
           (i !== 16 || (d.jain_friendly && d.cuisine === "North Indian")) &&
           (i !== 0 || d.spice_level <= 3) &&
-          (![1, 13, 14].includes(i) || !d.allergens.includes("peanut"))
+          (![1, 13, 14, 17, 18].includes(i) || !d.allergens.includes("peanut"))
         );
       });
       if (process.env.CATALOG_TRACE === "yes")
@@ -216,6 +228,10 @@ it("validates compound requests and alternatives against independent delivery es
             ...(t ? { maxEta: t } : { cuisine: "north indian" }),
             ...(i === 15 ? { portions: 2, minSpice: 3 } : {}),
           });
+        }
+        if ([14, 17, 18].includes(i)) {
+          expect(first.text).toMatch(/bina peanut/i);
+          expect(choices).toHaveLength(Math.min(10, expected.length));
         }
         if (i === 15) expect(first.text).toMatch(/alag diet/);
         if (i === 16) expect(first.text).toMatch(/Jain-friendly/);
