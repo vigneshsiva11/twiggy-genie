@@ -88,6 +88,15 @@ export function detailedRequest(
   if (/\b(show|find|recommend|suggest)\b/.test(input)) {
     input = input
       .replace(
+        /^i have (?!.*\bbefore (?:my |the )?(?:call|meeting|class)\b)(?:a |an )?(?:meeting|call|class) in (\d+|[a-z]+) minutes[, ]+(?:and )?(?=want |show |find |suggest |recommend )/,
+        "within $1 minutes ",
+      )
+      .replace(/^i['’]d like /, "show ")
+      .replace(
+        /\b(?:and )?(?:don't|do not) add anything at$/,
+        "do not add anything",
+      )
+      .replace(
         /^i (?:want|need) something (?:warm|light) for (?:breakfast|lunch|dinner)\. (?=find |show )/,
         "",
       )

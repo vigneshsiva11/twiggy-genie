@@ -59,13 +59,18 @@ async function discover(ctx: Context) {
   const original =
     intent.query ?? (intent.action === "search" ? state.query : undefined);
   // Keep dietary fields intact. Only strip leading texture or temperature words from discovery.
-  const q =
+  const core =
     intent.action === "search"
       ? original?.replace(
           /^(?:(?:crispy|crunchy|hot|warm|garam|fresh|garma garam)\s+)+/i,
           "",
         )
       : original;
+  const q = core?.replace(
+    /\b(dosa|idli|vada|wrap|paratha|biryani|sandwich(?:e)?)s$/i,
+    (_, word: string) =>
+      word.toLowerCase() === "sandwiche" ? "sandwich" : word,
+  );
   const filters = {
     ...(intent.action === "search" && !intent.query ? state.filters : {}),
     ...intent.filters,
@@ -118,7 +123,14 @@ async function discover(ctx: Context) {
     : [];
   // For a specific delivery dish, a restaurant brand alone is not a match.
   const dishDelivery =
-    q && (intent.includesFees || intent.preferFast || intent.alternateQuery);
+    q &&
+    (intent.includesFees ||
+      intent.preferFast ||
+      intent.alternateQuery ||
+      (filters.maxEta &&
+        /^(?:dosa|idli|biryani|pulao|sandwich|wrap|paratha|vada|noodles)$/i.test(
+          q,
+        )));
   const relevant = direct.length || dishDelivery ? direct : matches;
   if (intent.preferredPrice) {
     const target = intent.preferredPrice;

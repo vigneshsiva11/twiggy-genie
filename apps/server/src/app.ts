@@ -40,7 +40,12 @@ app.use((req, res, next) => {
   if (req.method === "GET") z.strictObject({}).parse(req.body ?? {});
   next();
 });
-app.get("/health", (_, res) => res.json({ ok: true }));
+app.get("/health", (_, res) => {
+  const revision = process.env.RENDER_GIT_COMMIT;
+  if (revision && /^[a-f0-9]{40}$/.test(revision))
+    res.set("X-Twiggy-Revision", revision);
+  res.json({ ok: true });
+});
 app.get("/ready", async (_, res) => {
   try {
     const result = await db.execute(

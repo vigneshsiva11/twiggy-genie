@@ -1289,3 +1289,50 @@ it("does not guess whether oil was a recognition error in a Jain restriction", a
   expect(r.last.text).toContain("oil");
   expect(r.events.some((e) => e.type === "tool_started")).toBe(false);
 });
+
+it("discloses only valid deployed commit identifiers", async () => {
+  vi.stubEnv("RENDER_GIT_COMMIT", "a".repeat(40));
+  await api.get("/health").expect("X-Twiggy-Revision", "a".repeat(40));
+  vi.stubEnv("RENDER_GIT_COMMIT", "invalid");
+  expect(
+    (await api.get("/health")).headers["x-twiggy-revision"],
+  ).toBeUndefined();
+});
+it("keeps a request ceiling distinct from an earlier session cap and a soft profile preference", async () => {
+  const { send, cart } = await chat({ budget: 200 });
+  const voice = { source: "voice" };
+  const first = await send(
+    "Find vegetarian dosa within thirty minutes under 300 rupees including delivery.",
+    voice,
+  );
+  expect(first.last.text).toContain("₹300");
+  for (const amount of [350, 400]) {
+    const next = await send(
+      "Mujhe veg idli chahiye delivery ke saath budget " +
+        amount +
+        " hai 40 minutes ke andar.",
+      voice,
+    );
+    expect(next.last.text).toContain("Requested ceiling ₹" + amount);
+    expect(next.last.text).toContain("session limit ₹300");
+    expect(next.last.text).toContain("checkout");
+  }
+  expect((await cart()).items).toEqual([]);
+});
+it("pauses ambiguous food sensitivities before resuming a grounded read", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  const ask = await send(
+    "I am looking for vegetarian idli for lunch I am larji to peanuts and need delivery within 35 minutes show me the available options",
+    voice,
+  );
+  expect(ask.last.text).toContain("Which ingredient");
+  expect(ask.events.some((e) => e.type === "tool_started")).toBe(false);
+  const answer = await send("Peanuts", voice);
+  expect(answer.last.text).toContain("peanut");
+  expect(answer.last.text).toContain("35 min");
+  expect(answer.events.filter((e) => e.type === "tool_started")).toHaveLength(
+    1,
+  );
+  expect((await cart()).items).toEqual([]);
+});

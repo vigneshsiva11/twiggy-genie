@@ -39,6 +39,8 @@ async function respond(
     /से\s+अर्जी|\bse arji\b|(?:मुझे|मुझको|mujhe)\s+\S+\s+(?:एनर्जी|energy)\s+(?:है|hai)/iu.test(
       text,
     );
+  const suspiciousBinding =
+    /\bi(?: am|[’']m) (?!allergic\b)[a-z]{2,12} to (?:peanuts?|nuts?|soy|dairy|gluten|eggs?|shellfish)\b/i;
   const mentionsAllergy = suspect || /एलर्जी|एलर्जि|\ballerg\w*\b/iu.test(text);
   function askAllergy() {
     state.unresolvedAllergy = true;
@@ -67,6 +69,19 @@ async function respond(
           ? "Kis ingredient se allergy hai? Ingredient ka naam aur ‘एलर्जी है’ boliye. Tab tak search aur order roke hain. Cart nahi badla."
           : "Which ingredient are you allergic to? Say ‘I am allergic to’ followed by the ingredient. Search and ordering are paused. Cart unchanged."),
     });
+  }
+  if (suspiciousBinding.test(text)) {
+    const read = parseMessage(
+      text
+        .replace(/^i am looking for /, "find ")
+        .replace(/show me the available options[.!?]?$/, "")
+        .replace(suspiciousBinding, " ")
+        .replace(/\band need delivery within\b/, "within")
+        .replace(/\s+/g, " "),
+    );
+    state.pendingDiscovery =
+      read && !message.confirmationId ? pendingRead(read) : undefined;
+    return askAllergy();
   }
   let resumed: Intent | undefined;
   let confirmed = "";
@@ -208,12 +223,28 @@ async function respond(
     intent.action !== "clarify" &&
     (intent.allergens?.length || intent.diet || intent.budget)
   ) {
-    await tighten(actor, {
+    const applied = await tighten(actor, {
       allergens: intent.allergens,
       diet: intent.diet,
       budget: intent.budget,
       requireFeeQuote: Boolean(intent.budget && intent.includesFees),
     });
+    if (applied.hard_budget_rupees) state.budget = applied.hard_budget_rupees;
+    if (applied.require_fee_quote) state.includesFees = true;
+    if (intent.action === "search") {
+      if (intent.budget && state.budget && intent.budget > state.budget)
+        confirmed +=
+          "Requested ceiling ₹" +
+          intent.budget +
+          ". Earlier hard session limit ₹" +
+          state.budget +
+          " still applies. ";
+      if (intent.diet && applied.diet_restriction !== intent.diet)
+        confirmed +=
+          "Earlier " +
+          applied.diet_restriction +
+          " restriction still applies. ";
+    }
   }
   if (mentionsAllergy) delete state.unresolvedAllergy;
   const tools = await connectTools(actor, signal, checkpoint);
@@ -223,7 +254,11 @@ async function respond(
       state,
       text: message.text,
       emit: (event) => {
-        if (event.type === "message_completed" && confirmed)
+        if (
+          (event.type === "message_completed" ||
+            event.type === "clarification_required") &&
+          confirmed
+        )
           return emit({ ...event, text: confirmed + (event.text ?? "") });
         if (event.type !== "confirmation_required") return emit(event);
         // The MCP terminal fallback instructions are irrelevant to this trusted chat.

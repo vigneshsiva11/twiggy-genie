@@ -108,3 +108,11 @@ In apps/web/src/voice.tsx, the current recognition object owns callbacks. Replac
 The browser can process audio online. Twiggy sends the reviewed text to Genie. No new upload endpoint was added. The language setting requests an installed matching speech voice where possible. Chrome may substitute another voice. Long replies retain the full server text and speak just the first suggestion when the reply exceeds 160 characters. The full list stays on screen.
 
 In apps/server/src/genie/language.ts a standalone unnamed allergy attached to a supported search becomes a pending read. service.ts binds the confirmed ingredient to the authenticated session, consumes the read once and never resumes an edit. spoken-discovery.ts handles punctuation and explicit Hindi amounts. detailed.ts separates English meal and meeting clauses from the dish query. All paths still use the original MCP authorization and checkout checks.
+
+### Reading the voice search evidence
+
+A voice turn can contain a complete sentence with a missing article, a spoken number, a negative instruction or a code-switched exclusion. detailed.ts normalizes read-only countdown clauses. spoken-discovery.ts consumes explicit constraints and common food spellings. semantic.ts still attempts the configured model for complex discovery and requires trusted reconciliation. service.ts suspends the read when an unclear phrase sounds like an allergy binding. Only a confirmed ingredient may resume it. Words suggesting an ingredient alone are not consent to change a cart.
+
+An explicit requested ceiling and the effective hard session ceiling can differ. The commerce transaction in context.ts intersects restrictions. service.ts explains the earlier limit when it is lower, while orchestrator.ts sends the stricter price to search_restaurants. The profile's usual budget remains a preference. No fee quote or permission to increase a hard limit is implied.
+
+The health response includes X-Twiggy-Revision only if Render supplies a valid 40-character lowercase commit identifier. Health status alone cannot establish the deployed revision.

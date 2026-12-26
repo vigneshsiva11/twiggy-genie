@@ -83,6 +83,7 @@ jobs:
           node --input-type=module -e "import pg from 'pg'; const client=new pg.Client({connectionString:process.env.DATABASE_URL}); await client.connect(); await client.query('create database twiggy_test'); await client.end()"
           pnpm test:integration
           pnpm test:security
+          pnpm exec vitest run evaluation/catalog-voice.test.mjs
       - name: Summarize verification coverage
         if: always()
         run: |

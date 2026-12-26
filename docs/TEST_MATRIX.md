@@ -242,3 +242,17 @@ Focused retest after the unnamed allergy, no-price allergy and long readout chan
 
 Regression totals for this change were 114 unit, 217 integration, 63 security, eight web, 22 browser and 40 official intents. The long speech lab remains a separate diagnostic suite. Human acceptance remains open.
 HD08 isolated diagnostics with 3.1 and 7.5 seconds of additional settling time both showed speechstart then end without a result, followed by a retry with no draft before timeout. No second request was sent. In this case pause or stop and type the ingredient. The integration test verified the corrected Hindi reply resumes once.
+
+## M6B.5H-R4 reviewed multilingual requests
+
+Run `pnpm exec vitest run evaluation/catalog-voice.test.mjs` with the private organizer fixture in a dedicated local test database. This also runs inside the trusted main private CI step. Set CATALOG_TRACE=yes locally to append synthetic scenario IDs, parser output, search arguments, counts and responses to ignored .local/r4-results.jsonl. Keep that file private. Never use a real customer transcript in the public matrix.
+
+The 60 discovery cases in evaluation/catalog-voice.mjs use authenticated voice-source HTTP turns, SSE, the real MCP client, commerce services and PostgreSQL. An independent catalog query selects open Bengaluru vegetarian dishes. The oracle computes ETA from preparation and distance, applies scenario-specific restrictions and checks that displayed IDs are eligible. Restaurant summaries cap the number of visible dishes. The test checks existence and returned eligibility, not exhaustive ranking. It distinguishes delivery-inclusive dish-price filters from an authoritative delivered quote. The browser and live model are outside this test. Provider failure and recovery remain separate integration tests.
+
+| Reviewed inputs | Initial | After changes |
+|---|---:|---:|
+| English | 16/20 | 20/20 |
+| Roman Hinglish | 18/25 | 25/25 |
+| Hindi | 12/15 | 15/15 |
+
+The initial run had 11 unnecessary clarifications and three query mismatches. The post-change run found 40 eligible searches and 20 verified empty searches. Three requests required an ingredient before search. The cart sequence after a soft-price search checks another user's denial, duplicate message handling, one to two to one and a final read. The initial score used the original search assertions. The final run also checks preference flags, no-match language, fee warnings, cart edits and isolation. Results are diagnostic on cases used for repair, not held-out human speech accuracy.

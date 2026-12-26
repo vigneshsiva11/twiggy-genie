@@ -28,6 +28,16 @@ const words = new Map(
     जो: "jo",
     जाए: "sake",
     मिल: "aa",
+    चावल: "rice",
+    वड़ा: "vada",
+    वड़ा: "vada",
+    वडा: "vada",
+    parathe: "paratha",
+    biriyani: "biryani",
+    dosas: "dosa",
+    idlis: "idli",
+    wraps: "wrap",
+    sandwiches: "sandwich",
     डोसा: "dosa",
     इडली: "idli",
     पनीर: "paneer",
@@ -91,7 +101,7 @@ const words = new Map(
   }),
 );
 const dishes = new Set(
-  "biryani dosa idli paneer pulao wrap sandwich pizza pasta thali masala rice dal khichdi paratha noodles cutlet".split(
+  "biryani dosa vada idli paneer pulao wrap sandwich pizza pasta thali masala rice dal khichdi paratha noodles cutlet".split(
     " ",
   ),
 );
@@ -101,6 +111,15 @@ export function spokenDiscovery(
 ): Intent | undefined {
   // Hindi script and Roman Hinglish share a clause grammar. Preserve the
   // existing conversational path for simpler commands and bare refinements.
+  input = input
+    .replace(
+      /\btotal (\d+) (?:rupees? )?se (?:zyada|jyada) nahi (?:hona )?chahiye\b/g,
+      "budget $1",
+    )
+    .replace(
+      /\bjaldi deliver hone wal[ae] options?\b/g,
+      "jaldi delivery options",
+    );
   const hindi = /[\u0900-\u097f]/u.test(input);
   const allergyRead =
     !/\b(?:sau|hundred|rupees?|rupaye)\b|सौ|रुपये|₹/u.test(input) &&
@@ -144,6 +163,7 @@ export function spokenDiscovery(
     तीन: 3,
     चार: 4,
     पांच: 5,
+    पाँच: 5,
     twenty: 20,
     thirty: 30,
     forty: 40,
@@ -215,11 +235,16 @@ export function spokenDiscovery(
   const cuisine = take(
     / (south indian|north indian|chinese) (?:khana |food )?/,
   );
-  const preferred = take(/ (?:preferably|prefer) /);
+  const preferred = take(/ (?:preferably|prefer) (?!karo )/);
   take(/ (?:aur |and )?(?:abhi )?(?:order|checkout) mat (?:karna|karo) /);
   const allergens: NonNullable<Intent["allergens"]> = [];
   for (const a of ["peanut", "dairy", "gluten", "soy"] as const) {
-    if (take(new RegExp(" " + a + " (?:se |ki )?allergy(?: hai)? "))) {
+    // A strict exclusion is not a diagnosis. Consume either form without
+    // inventing allergy language in the transcript.
+    if (
+      take(new RegExp(" " + a + " (?:se |ki )?allergy(?: hai)? ")) ||
+      take(new RegExp(" (?:lekin )?" + a + " bilkul nahi hone chahiye "))
+    ) {
       allergens.push(a);
       // A repeated exclusion may be garbled. Keep the explicit allergy binding.
       take(
@@ -249,6 +274,10 @@ export function spokenDiscovery(
     unclear.reviewDiscovery = "constraints";
   }
   take(/ rakhna (?=aur )/);
+  const spicy = take(/ (?:kuch )?spicy (?:khana hai )?/);
+  take(/ agar (?=\w+ milti? hai toh dikhao )/);
+  take(/ milti? hai toh (?=dikhao )/);
+  take(/ aur (?=delivery (?:mila ke|ke saath) )/);
   const price =
     take(
       / (?:maximum |max )?(?:budget (?![0-9]+ ke andar)|under |within )₹?([1-9]\d{0,5})(?: rupees)?(?: hai)? /,
@@ -265,7 +294,7 @@ export function spokenDiscovery(
   take(/ (?:abhi )?kuch (?:भी )?mat (?:मंगाना|जोड़ना|डालना) /);
   take(/ (?:सिर्फ )?options दिखाना /);
   const eta = take(
-    / (?:jo )?([1-9]\d{0,2}) minutes? (?:ke andar|mein)(?: aa sake)? /,
+    / (?:aur )?(?:jo )?([1-9]\d{0,2}) minutes? (?:ke andar|mein)(?: aa sake)? /,
   );
   const diet = take(/ (veg|jain) /)?.[1];
   if (diet === "jain") {
@@ -279,7 +308,7 @@ export function spokenDiscovery(
   }
   take(/ (?:अगर पॉसिबल|agar possible) (?:तो|to) (?:दो|do) (?=jaldi delivery )/);
   take(
-    / (?:aur )?(?:agar )?possible ho (?:toh|to) (?=fast delivery prefer karo )/,
+    / (?:aur )?(?:agar )?possible (?:ho )?(?:toh|to) (?=fast delivery prefer karo )/,
   );
 
   const preferFast = Boolean(
@@ -352,9 +381,10 @@ export function spokenDiscovery(
     ...(diet === "veg" || diet === "jain" ? { diet } : {}),
     ...(allergens.length ? { allergens } : {}),
     ...(preferred ? { preferredDish: true } : {}),
-    ...(eta || cuisine
+    ...(eta || cuisine || spicy
       ? {
           filters: {
+            ...(spicy ? { minSpice: 3 } : {}),
             ...(eta ? { maxEta: Number(eta[1]) } : {}),
             ...(cuisine ? { cuisine: cuisine[1] } : {}),
           },
