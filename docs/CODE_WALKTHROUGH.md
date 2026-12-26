@@ -94,3 +94,9 @@ The repair in semantic.ts routes long or uncertain discovery speech to the confi
 Conversation state stores a normalized pendingDiscovery projection separately from the original message. An unanswered allergy blocks recommendations. A new supported search can replace the pending one, a cart read can inspect the existing cart and an edit cannot be queued. Only an explicit ingredient answer applies the restriction through tighten and resumes one read. No confirmation, operation or dish selection is part of the projection. An ambiguous delivery phrase beside a cap is treated conservatively as fee-inclusive.
 
 A continuous voice session retries one empty recognition after sound. The existing session effect manages restart and cancellation. A second failure requires manual recovery. The browser still owns transcript quality.
+
+### Delivery discovery after voice review
+
+Roman Hinglish and Devanagari budgeted discovery share the same constraint parser. Parse the diet, timing, cuisine, allergy, price and negative edit clauses separately before building the food query. A spoken oil restriction needs clarification because the catalog cannot verify oil-free preparation. For supported English preference pairs, try the second dish only when the first has no results and retain all hard filters.
+
+Delivery-inclusive and expedited searches set deliveryOnly so the authenticated default address constrains the search city. A restaurant brand on its own does not count as a dish match for these queries. Empty responses identify the food and limits and preserve checkout blocking while charges are unknown.

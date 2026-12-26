@@ -82,7 +82,13 @@ async function discover(ctx: Context) {
   }
   const result = await ctx.tool("search_restaurants", {
     ...filters,
-    deliveryOnly: Boolean(filters.city || filters.maxEta),
+    deliveryOnly: Boolean(
+      filters.city ||
+      filters.maxEta ||
+      intent.includesFees ||
+      intent.preferFast ||
+      state.includesFees,
+    ),
     ...(Number.isFinite(price) ? { maxPrice: price } : {}),
     ...(q ? { q } : {}),
   });
@@ -110,7 +116,10 @@ async function discover(ctx: Context) {
         item.name.toLowerCase().includes(q.toLowerCase()),
       )
     : [];
-  const relevant = direct.length ? direct : matches;
+  // For a specific delivery dish, a restaurant brand alone is not a match.
+  const dishDelivery =
+    q && (intent.includesFees || intent.preferFast || intent.alternateQuery);
+  const relevant = direct.length || dishDelivery ? direct : matches;
   if (intent.preferredPrice) {
     const target = intent.preferredPrice;
     relevant.sort(
@@ -137,9 +146,9 @@ async function search(ctx: Context) {
     delete ctx.state.query;
     choices = await discover({
       ...ctx,
-      intent: { ...ctx.intent, query: undefined },
+      intent: { ...ctx.intent, query: ctx.intent.alternateQuery },
     });
-    ctx.state.query = original;
+    if (!ctx.intent.alternateQuery) ctx.state.query = original;
     alternative = choices.length > 0;
   }
   if (
@@ -202,6 +211,19 @@ async function search(ctx: Context) {
   const detail = restrictions.length
     ? " (" + restrictions.join(", ") + ")"
     : "";
+  const requested = [ctx.intent.query, ctx.intent.alternateQuery]
+    .filter(Boolean)
+    .join(" / ");
+  const summary =
+    requested && (ctx.intent.includesFees || ctx.intent.preferFast)
+      ? choices.length
+        ? say(ctx, "Search results for ", "Search results: ") + requested + ". "
+        : say(
+            ctx,
+            "No delivery matches for " + requested + " under these filters. ",
+            "In filters mein " + requested + " ka delivery match nahi mila. ",
+          )
+      : "";
   const intro = alternative
     ? say(
         ctx,
@@ -211,7 +233,18 @@ async function search(ctx: Context) {
     : "";
   ctx.emit({
     type: "message_completed",
-    text: intro + text + detail + feeNote(ctx),
+    text:
+      summary +
+      intro +
+      (!choices.length && summary
+        ? say(
+            ctx,
+            "Try another dish. Diet and allergy exclusions stay active.",
+            "Koi aur dish try karein. Diet aur allergy rules rahenge.",
+          )
+        : text) +
+      detail +
+      feeNote(ctx),
     data: { choices },
   });
 }
@@ -482,11 +515,13 @@ export async function orchestrate(ctx: Context): Promise<void> {
     ctx.emit({
       type: "clarification_required",
       text:
-        intent.reviewDiscovery === "dish"
-          ? "Kaunsi dish chahiye? Draft mein dish ka naam theek karke poori request bhejein. Cart mein kuch nahi badla."
-          : intent.reviewDiscovery === "allergy"
-            ? "Kis ingredient se allergy hai? Dish aur allergy ka naam check karke poori request dobara bhejein. Cart mein kuch nahi badla."
-            : "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
+        intent.reviewDiscovery === "ingredients"
+          ? "Jain dish samajh aayi. Kya aap onion aur garlic ke saath oil bhi avoid karna chahte hain? Oil-free verify nahi kar sakta. Cart nahi badla."
+          : intent.reviewDiscovery === "dish"
+            ? "Kaunsi dish chahiye? Draft mein dish ka naam theek karke poori request bhejein. Cart mein kuch nahi badla."
+            : intent.reviewDiscovery === "allergy"
+              ? "Kis ingredient se allergy hai? Dish aur allergy ka naam check karke poori request dobara bhejein. Cart mein kuch nahi badla."
+              : "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
     });
     return;
   }

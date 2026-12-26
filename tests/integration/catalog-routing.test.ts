@@ -42,7 +42,7 @@ it.each([
       budget: 365,
       includesFees: true,
     },
-    { q: "Sandwich", maxPrice: 365, deliveryOnly: false },
+    { q: "Sandwich", maxPrice: 365, deliveryOnly: true },
   ],
   [
     25,

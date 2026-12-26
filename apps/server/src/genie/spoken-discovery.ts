@@ -4,6 +4,25 @@ import type { Intent } from "./contracts.js";
 // inside a dish name. Never use recognition aliases for cart commands.
 const words = new Map(
   Object.entries({
+    rupaye: "rupees",
+    rupay: "rupees",
+    रुपया: "rupees",
+    rupee: "rupees",
+    moongfali: "peanut",
+    mungfali: "peanut",
+    shakahari: "veg",
+    adhiktam: "maximum",
+    vikalp: "options",
+    कार्टमें: "cart mein",
+    ऑर्डर: "order",
+    अनियन: "onion",
+    गार्लिक: "garlic",
+    प्याज: "onion",
+    लहसुन: "garlic",
+    और: "aur",
+    बिल्कुल: "bilkul",
+    नहीं: "nahi",
+    होना: "hona",
     बिरयानी: "biryani",
     बिरियानी: "biryani",
     डोसा: "dosa",
@@ -77,7 +96,61 @@ export function spokenDiscovery(
   input: string,
   proposedDish?: string,
 ): Intent | undefined {
-  if (!/[\u0900-\u097f]/u.test(input) || !/बजट|budget|₹|maximum/.test(input))
+  // Hindi script and Roman Hinglish share a clause grammar. Preserve the
+  // existing conversational path for simpler commands and bare refinements.
+  const hindi = /[\u0900-\u097f]/u.test(input);
+  const roman =
+    /\b(?:chahiye|dikhao|mujhe)\b/.test(input) &&
+    /\b(?:budget|maximum|adhiktam)\b/.test(input);
+  if ((!hindi && !roman) || !/बजट|budget|₹|maximum/.test(input)) return;
+  const spokenNumbers: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    ek: 1,
+    do: 2,
+    teen: 3,
+    chaar: 4,
+    char: 4,
+    paanch: 5,
+    एक: 1,
+    दो: 2,
+    तीन: 3,
+    चार: 4,
+    पांच: 5,
+    twenty: 20,
+    thirty: 30,
+    forty: 40,
+    fifty: 50,
+    bees: 20,
+    tees: 30,
+    chalis: 40,
+    बीस: 20,
+    तीस: 30,
+    चालीस: 40,
+  };
+  input = input
+    .replace(
+      /([\p{L}\p{M}]+) (?:hundred|sau|सौ)(?= (?:rupees?|rupaye|रुपये|रुपए|है|hai)|$)/gu,
+      (phrase, w: string) =>
+        spokenNumbers[w] <= 5 ? String(spokenNumbers[w] * 100) : phrase,
+    )
+    .replace(/([\p{L}\p{M}]+)(?= (?:minutes?|मिनट) )/gu, (phrase, w: string) =>
+      spokenNumbers[w] >= 20 ? String(spokenNumbers[w]) : phrase,
+    );
+  if (
+    roman &&
+    !hindi &&
+    /\b(?:lagbhag|around|roughly|approximately)\b/.test(input)
+  )
+    return;
+  if (
+    roman &&
+    !hindi &&
+    !/\b(?:veg|vegetarian|shakahari|jain|delivery|allergy)\b/.test(input)
+  )
     return;
   const tokens = input
     .replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 2406))
@@ -115,6 +188,11 @@ export function spokenDiscovery(
         ? clause
         : " dikhao ",
   );
+  const cuisine = take(
+    / (south indian|north indian|chinese) (?:khana |food )?/,
+  );
+  const preferred = take(/ (?:preferably|prefer) /);
+  take(/ (?:aur |and )?(?:abhi )?(?:order|checkout) mat (?:karna|karo) /);
   const allergens: NonNullable<Intent["allergens"]> = [];
   for (const a of ["peanut", "dairy", "gluten", "soy"] as const) {
     if (take(new RegExp(" " + a + " (?:se |ki )?allergy(?: hai)? "))) {
@@ -151,12 +229,23 @@ export function spokenDiscovery(
       / (?:maximum |max )?(?:budget |under |within )₹?([1-9]\d{0,5})(?: rupees)?(?: hai)? /,
     ) ?? take(/ ₹?([1-9]\d{0,5})(?: rupees)? ke andar /);
   if (!price || Number(price[1]) > 100000) return unclear;
-  const eta = take(/ ([1-9]\d{0,2}) minutes ke andar /);
+  const eta = take(
+    / (?:jo )?([1-9]\d{0,2}) minutes? (?:ke andar|mein)(?: aa sake)? /,
+  );
   const diet = take(/ (veg|jain) /)?.[1];
+  if (diet === "jain") {
+    if (tokens.some((t) => ["ऑयल", "oil", "तेल"].includes(t)))
+      return { ...unclear, reviewDiscovery: "ingredients" };
+    take(
+      / (?:usmein |ismein )?(?:onion|pyaaz|pyaz) (?:aur|and) (?:garlic|lahsun) (?:bilkul )?nahi hona chahiye /,
+    );
+    take(/ (?:agar )?jain (?=\S+ available hai )/);
+    take(/ available hai (?:toh |to )?/);
+  }
   take(/ (?:अगर पॉसिबल|agar possible) (?:तो|to) (?:दो|do) (?=jaldi delivery )/);
   const preferFast = Boolean(take(/ (?:jaldi|fast|faster) delivery /));
   const fees = take(
-    / (?:delivery (?:चार्जेस|चार्ज|charges?|fees?) (?:मिलने ki|मिलाकर|milakar|मिला कर)|delivery (?:ke|ki) (?:साथ|saath)|including delivery|delivery included) /,
+    / (?:delivery (?:चार्जेस|चार्ज|charges?|fees?) (?:मिलने ki|मिलाकर|milakar|मिला कर)|delivery (?:ke|ki) (?:साथ|saath)|delivery (?:mila ke|milakar)|including delivery|delivery included) /,
   );
   // Delivery near an explicit cap with an unclear connector is
   // conservatively inclusive. This keeps checkout blocked without fees.
@@ -190,7 +279,7 @@ export function spokenDiscovery(
     if (dishes.has(w) || (grounded && proposal.split(" ").includes(w)))
       query.push(w);
     else if (
-      !/^(?:मुझे|आज|डिनर|लंच|लिए|ke|mujhe|aaj|dinner|lunch|liye|chahiye|तो|to|मेरा|mera|अगर|पॉसिबल|agar|possible|हो|वाले|options|दिखाकर|dikhao|show|suggest|please|abhi|हैं)$/.test(
+      !/^(?:मुझे|आज|डिनर|लंच|लिए|ke|mujhe|aaj|dinner|lunch|liye|wale|sirf|chahiye|तो|to|मेरा|mera|अगर|पॉसिबल|agar|possible|हो|वाले|options|दिखाकर|dikhao|show|suggest|please|abhi|हैं)$/.test(
         w,
       )
     )
@@ -221,6 +310,14 @@ export function spokenDiscovery(
     preferFast,
     ...(diet === "veg" || diet === "jain" ? { diet } : {}),
     ...(allergens.length ? { allergens } : {}),
-    ...(eta ? { filters: { maxEta: Number(eta[1]) } } : {}),
+    ...(preferred ? { preferredDish: true } : {}),
+    ...(eta || cuisine
+      ? {
+          filters: {
+            ...(eta ? { maxEta: Number(eta[1]) } : {}),
+            ...(cuisine ? { cuisine: cuisine[1] } : {}),
+          },
+        }
+      : {}),
   };
 }

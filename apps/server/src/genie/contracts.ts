@@ -34,9 +34,12 @@ export const intentSchema = z.strictObject({
   uncertainFields: z.array(uncertainty).max(9).optional(),
   noAction: z.boolean().optional(),
   preferFast: z.boolean().optional(),
-  reviewDiscovery: z.enum(["constraints", "allergy", "dish"]).optional(),
+  reviewDiscovery: z
+    .enum(["constraints", "allergy", "dish", "ingredients"])
+    .optional(),
   includesFees: z.boolean().optional(),
   preferredPrice: budget.optional(),
+  alternateQuery: z.string().min(1).max(60).optional(),
   preferredDish: z.boolean().optional(),
   action: z.enum([
     "search",
@@ -90,6 +93,7 @@ export const pendingDiscoverySchema = intentSchema
     budget: true,
     preferredPrice: true,
     preferredDish: true,
+    alternateQuery: true,
     includesFees: true,
     preferFast: true,
     quantity: true,

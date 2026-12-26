@@ -68,8 +68,35 @@ export function detailedRequest(
     /\b(?:(?:including|included in|after|with|plus) (?:all )?(?:delivery|fees|charges)|delivery (?:samet|ke saath|mila ke|charges?|fees?)|all[- ]inclusive)\b/;
   // Link an explicit event countdown to an arrival request for that same
   // event. Preserve all intervening qualifiers for the normal safety grammar.
+  // Only an explicit discovery preference can introduce a second food.
+  // Keep all price, ETA and dietary constraints outside the choice span.
+  let alternateQuery: string | undefined;
+  const foods =
+    "(?:paneer |masala )?(?:wrap|sandwich|dosa|idli|biryani|pulao|pizza|pasta|salad|soup|thali|cutlet|paratha)";
+  const pair = new RegExp(
+    "\\bpreferably (?:an? )?(" +
+      foods +
+      ") or (?:an? )?(?:light )?(" +
+      foods +
+      ")(?=[,.!? ]|$)",
+  );
+  input = input.replace(pair, (_, first: string, second: string) => {
+    alternateQuery = second;
+    return "preferably " + first;
+  });
   const text = normalize(
     input
+      .replace(/\bi (?:cannot|can't|can’t) spend more than /g, "under ")
+      .replace(/\bi need (?:it|this) within /g, "within ")
+      .replace(
+        /\b(?:and )?(?:please )?show me (?:the )?(?:available )?(?:choices|options) without adding anything[.!]?$/,
+        " ",
+      )
+      .replace(
+        /\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)(?= minutes?\b)/g,
+        (_, t: string, u: string) =>
+          String(10 * (tens.indexOf(t) + 2) + units.indexOf(u) + 1),
+      )
       // Treat a homophone as an arrival verb only beside a timed delivery clause.
       .replace(
         /\b(?:can|will) (?:array|a ray|a ride) (?=(?:within|in|under) (?:\d+|[a-z]+) (?:minutes?|mins?)\b)/g,
@@ -260,6 +287,7 @@ export function detailedRequest(
     return clarify;
   return {
     ...intent,
+    ...(alternateQuery ? { alternateQuery } : {}),
     includesFees,
     preferredPrice,
     preferredDish: !!intent.query && /\b(?:preferably|i prefer)\b/.test(text),

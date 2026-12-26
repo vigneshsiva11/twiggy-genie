@@ -198,6 +198,7 @@ export async function interpretGemini(
       );
     }
     if (
+      intent.alternateQuery ||
       intent.operation ||
       (intent.filters &&
         (intent.action !== "search" ||

@@ -1251,3 +1251,41 @@ it("rejects conflicting caps and accepts just the missing ingredient for suspend
     data: { name: "search_restaurants" },
   });
 });
+it("keeps repeated Roman searches in the saved city without reopening the allergy", async () => {
+  const { send, cart } = await chat();
+  const before = await cart();
+  for (const input of [
+    "Mujhe vegetarian biryani chahiye, mujhe peanut se allergy hai, delivery ke saath mera maximum budget 400 rupaye hai, jaldi delivery wale options dikhao.",
+    "Mujhe vegetarian biryani chahiye, delivery ke saath mera maximum budget 400 rupaye hai",
+  ]) {
+    const r = await send(input, spoken);
+    expect(r.last.type).toBe("message_completed");
+    expect(r.last.text).toContain("biryani");
+    expect(r.last.text).toContain("Fees verify");
+    const choices = z
+      .array(
+        z.object({
+          name: z.string().regex(/biryani/i),
+          city: z.literal("Bengaluru"),
+          price: z.number().max(400),
+        }),
+      )
+      .parse(r.data.choices);
+    if (!choices.length)
+      expect(r.last.text).toContain("delivery match nahi mila");
+    expect(r.events.filter((e) => e.type === "tool_started")).toEqual([
+      { type: "tool_started", data: { name: "search_restaurants" } },
+    ]);
+  }
+  expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
+  expect(await cart()).toEqual(before);
+});
+it("does not guess whether oil was a recognition error in a Jain restriction", async () => {
+  const { send } = await chat();
+  const r = await send(
+    "आज डिनर के लिए मुझे जैन पुलाव चाहिए अनियन ऑयल गार्लिक बिल्कुल नहीं होना चाहिए डिलीवरी मैक्सिमम बजट 300 रुपया हाय आर द ऑर्डर मत करना",
+    spoken,
+  );
+  expect(r.last.text).toContain("oil");
+  expect(r.events.some((e) => e.type === "tool_started")).toBe(false);
+});

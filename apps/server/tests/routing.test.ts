@@ -178,3 +178,86 @@ it.each(["sandwich", "paneer wrap", "idli"])(
     });
   },
 );
+it.each([
+  [
+    "Mujhe vegetarian biryani chahiye, mujhe peanut se allergy hai, delivery ke saath mera maximum budget 400 rupaye hai, jaldi delivery wale options dikhao.",
+    "biryani",
+    400,
+    "veg",
+    true,
+  ],
+  [
+    "Mujhe aaj lunch ke liye vegetarian biryani chahiye, mujhe peanut se allergy hai, delivery ke saath mera maximum budget 400 hai, jaldi delivery wale options dikhao aur abhi kuch add mat karna.",
+    "biryani",
+    400,
+    "veg",
+    true,
+  ],
+  [
+    "Mujhe vegetarian biryani chahiye, delivery ke saath mera maximum budget 400 rupaye hai",
+    "biryani",
+    400,
+    "veg",
+    false,
+  ],
+  [
+    "Aaj dinner ke liye mujhe Jain pulao chahiye, onion aur garlic bilkul nahi hona chahiye, delivery mila ke mera maximum budget 300 rupaye hai, abhi order mat karna.",
+    "pulao",
+    300,
+    "jain",
+    false,
+  ],
+  [
+    "Mujhe vegetarian sandwich chahiye, mujhe dairy se allergy hai, delivery ke saath mera maximum budget 285 hai, jaldi delivery wale options dikhao.",
+    "sandwich",
+    285,
+    "veg",
+    true,
+  ],
+] as const)(
+  "keeps Roman discovery constraints out of dish terms %#",
+  (text, query, budget, diet, preferFast) => {
+    const parsed = parseMessage(text);
+    expect(parsed).toMatchObject({
+      action: "search",
+      query,
+      diet,
+      budget,
+      preferFast,
+      includesFees: true,
+    });
+    if (preferFast)
+      expect(parsed?.allergens).toEqual([
+        query === "sandwich" ? "dairy" : "peanut",
+      ]);
+  },
+);
+it("extracts an arrival clause around a cuisine preference", () => {
+  expect(
+    parseMessage(
+      "Mujhe aaj South Indian khana chahiye, preferably masala dosa, jo thirty minutes ke andar aa sake, delivery ke saath maximum budget 350 rupaye hai, sirf options dikhao.",
+    ),
+  ).toMatchObject({
+    action: "search",
+    query: "masala dosa",
+    preferredDish: true,
+    filters: { cuisine: "south indian", maxEta: 30 },
+    budget: 350,
+    includesFees: true,
+  });
+});
+it("keeps both explicit English options under one set of filters", () => {
+  expect(
+    parseMessage(
+      "I'm looking for something vegetarian for dinner, preferably a paneer wrap or a light sandwich. I need it within thirty-five minutes, and I cannot spend more than four hundred rupees including delivery. Please show me the available choices without adding anything.",
+    ),
+  ).toMatchObject({
+    action: "search",
+    query: "paneer wrap",
+    alternateQuery: "sandwich",
+    diet: "veg",
+    filters: { maxEta: 35 },
+    budget: 400,
+    includesFees: true,
+  });
+});

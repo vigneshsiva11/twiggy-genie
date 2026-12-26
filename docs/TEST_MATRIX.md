@@ -203,3 +203,9 @@ Test a standalone peanut restriction followed by mixed-script and Hindi discover
 - Detailed requests R2-1 through R2-20 exercise authenticated voice-text input in English, Roman Hinglish and mixed script. The harness checks extraction, MCP query, hard limits, catalog rows when returned, and an unchanged cart. A verified empty result is distinct from a recommendation.
 - Genie integration tests cover both corrupted recordings as text, resumption after explicit exclusion, replacement with Jain discovery, cart inspection, conflicting budgets, a simulated provider 429 and rejection of a fabricated dish substitution.
 - Browser coverage simulates sound without a transcript and requires exactly one retry. Real recordings, playback and relistening remain a separate human gate.
+
+### Multilingual delivery regressions
+
+Routing tests cover Roman Hinglish budgets, spoken ETA, South Indian cuisine, Jain exclusion clauses, two English dish preferences and no-action endings. Authenticated tests check the saved delivery city, dish names, repeat exclusion enforcement and ambiguous oil wording. The MCP routing assertion for delivery-inclusive sandwich discovery requires deliveryOnly.
+
+Audio checks use local generated WAV files through native Chrome speech recognition. Compare raw drafts to the generated utterances before editing. Record corrected submissions separately and verify the terminal event, tool names, cart quantity, orders and playback event. Generated audio does not qualify as human acceptance.
