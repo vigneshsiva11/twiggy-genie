@@ -193,3 +193,7 @@ Voice follow-up coverage includes ambiguous spoken allergens (no tools), switchi
 - Routing checks timed arrival homophones, possessives and different dishes.
 - Authenticated chat covers two corrupted Hindi allergy statements, Roman Hindi, unclear dish names, a provider 429, a later search, cart and preview blocking, explicit clarification and rejection of a conflicting addition.
 - Chrome tests alternative selection, restoration, editing and replay with simulated recognition. For human acceptance, compare the original and submitted drafts, result, audible playback and return to listening for each language. A safe clarification does not complete a discovery task.
+
+### M6B.5H-R allergy clarification loop
+
+Test a standalone peanut restriction followed by mixed-script and Hindi discovery, with the same exclusion restated. Each clear request must search once without cart edits. A lost dish prompts for the dish while retaining the exclusion. A second ambiguous allergy still blocks the next search.

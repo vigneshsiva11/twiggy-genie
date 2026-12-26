@@ -1092,3 +1092,41 @@ it("clarifies a lost dish then handles Roman Hindi with delivered limits", async
   expect(r.last.text).toContain("Fees verify");
   expect(await cart()).toEqual(before);
 });
+it("does not reopen a confirmed allergy for Hindi discovery wording or a missing dish", async () => {
+  const { send, cart } = await chat();
+  const voice = { source: "voice" };
+  const before = await cart();
+  expect((await send("मुझे पीनट से अर्जी है", voice)).last.type).toBe(
+    "clarification_required",
+  );
+  expect((await send("पीनट से एलर्जी है", voice)).last.text).toContain(
+    "Confirmed exclusion",
+  );
+  for (const text of [
+    "मुझे वेजिटेरियन बिरयानी चाहिए मुझे पीनट से एलर्जी है डिलीवरी की साथ मेरा मैक्सिमम बजट 400 है जल्दी डिलीवरी वाले ऑप्शन दिखा है अभी कार्टमैन कुछ ऐड मत करना",
+    "मुझे आज लंच के लिए शाकाहारी बिरयानी चाहिए मुझे मूंगफली से एलर्जी है डिलीवरी के साथ मेरा अधिकतम बजट ₹400 है जल्दी डिलीवरी वाले विकल्प दिखाओ और अभी कुछ ऐड मत करना",
+    "मुझे शाकाहारी इडली चाहिए मूंगफली से एलर्जी है डिलीवरी के साथ अधिकतम बजट ₹350 है विकल्प दिखाओ और अभी कुछ ऐड मत करना",
+  ]) {
+    const r = await send(text, voice);
+    expect(r.last.type).toBe("message_completed");
+    expect(r.last.text).toContain("peanut");
+    expect(r.last.text).toContain("Fees verify");
+    expect(r.events.filter((e) => e.type === "tool_started")).toEqual([
+      { type: "tool_started", data: { name: "search_restaurants" } },
+    ]);
+  }
+  const lost = await send("मुझे झलरी चाहिए मूंगफली से एलर्जी है बजट ₹350", voice);
+  expect(lost.last.text).toContain("Kaunsi dish");
+  expect((await send("Show idli")).last.type).toBe("message_completed");
+  expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
+  expect(await cart()).toEqual(before);
+});
+it("a second unclear allergy still pauses discovery", async () => {
+  const { send } = await chat();
+  const r = await send(
+    "मुझे इडली चाहिए पीनट से एलर्जी है और पीने से एलर्जी है बजट ₹300",
+    { source: "voice" },
+  );
+  expect(r.last.text).toContain("Kis ingredient");
+  expect((await send("Show idli")).last.type).toBe("clarification_required");
+});

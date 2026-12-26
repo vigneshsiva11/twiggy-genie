@@ -42,6 +42,9 @@ const words = new Map(
     डिलीवरी: "delivery",
     डिलिवरी: "delivery",
     बजट: "budget",
+    अधिकतम: "maximum",
+    विकल्प: "options",
+    विकल्पों: "options",
     मैक्सिमम: "maximum",
     मिनट: "minutes",
     के: "ke",
@@ -96,15 +99,8 @@ export function spokenDiscovery(input: string): Intent | undefined {
     return m;
   };
   take(
-    / (?:abhi )?(?:(?:cart|card) mein )?(?:kuch )?(?:add|डालना) mat (?:karna|karo) /,
+    / (?:(?:और|aur|and) )?(?:abhi )?(?:(?:cart|card) (?:mein|मैं) |कार्टमैन )?(?:kuch )?(?:add|डालना) mat (?:karna|karo) /,
   );
-  const price =
-    take(
-      / (?:maximum |max )?(?:budget |under |within )₹?([1-9]\d{0,5})(?: rupees)?(?: hai)? /,
-    ) ?? take(/ ₹?([1-9]\d{0,5})(?: rupees)? ke andar /);
-  if (!price || Number(price[1]) > 100000) return unclear;
-  const eta = take(/ ([1-9]\d{0,2}) minutes ke andar /);
-  const diet = take(/ (veg|jain) /)?.[1];
   const allergens: NonNullable<Intent["allergens"]> = [];
   for (const a of ["peanut", "dairy", "gluten", "soy"] as const) {
     if (take(new RegExp(" " + a + " (?:se |ki )?allergy(?: hai)? "))) {
@@ -119,12 +115,26 @@ export function spokenDiscovery(input: string): Intent | undefined {
       );
     }
   }
-  if (!rest.includes(" allergy ")) unclear.reviewDiscovery = "constraints";
+  // Keep a recognized exclusion even if the dish or limits need review.
+  // A second unresolved allergy must still block all discovery.
+  if (rest.includes(" allergy ")) return unclear;
+  if (allergens.length) {
+    unclear.allergens = allergens;
+    unclear.reviewDiscovery = "constraints";
+  }
+  const price =
+    take(
+      / (?:maximum |max )?(?:budget |under |within )₹?([1-9]\d{0,5})(?: rupees)?(?: hai)? /,
+    ) ?? take(/ ₹?([1-9]\d{0,5})(?: rupees)? ke andar /);
+  if (!price || Number(price[1]) > 100000) return unclear;
+  const eta = take(/ ([1-9]\d{0,2}) minutes ke andar /);
+  const diet = take(/ (veg|jain) /)?.[1];
   take(/ (?:अगर पॉसिबल|agar possible) (?:तो|to) (?:दो|do) (?=jaldi delivery )/);
   const preferFast = Boolean(take(/ (?:jaldi|fast|faster) delivery /));
   const fees = take(
-    / (?:delivery (?:चार्जेस|चार्ज|charges?|fees?) (?:मिलने ki|मिलाकर|milakar|मिला कर)|delivery ke (?:साथ|saath)|including delivery|delivery included) /,
+    / (?:delivery (?:चार्जेस|चार्ज|charges?|fees?) (?:मिलने ki|मिलाकर|milakar|मिला कर)|delivery (?:ke|ki) (?:साथ|saath)|including delivery|delivery included) /,
   );
+  take(/ options दिखा (?:hai|हो) /);
   const query: string[] = [];
   for (const w of rest.trim().split(/ +/)) {
     if (dishes.has(w)) query.push(w);

@@ -117,6 +117,36 @@ async function respond(
       return askAllergy();
     throw error;
   }
+  // A deterministic partial read can bind an explicit restriction without
+  // authorizing any action. Never rely on model fields for this exception.
+  if (
+    mentionsAllergy &&
+    intent.action === "clarify" &&
+    intent.reviewDiscovery &&
+    intent.allergens?.length
+  ) {
+    const local = parseMessage(text);
+    if (
+      local?.action === "clarify" &&
+      local.reviewDiscovery &&
+      local.allergens?.length
+    ) {
+      await tighten(actor, { allergens: local.allergens });
+      delete state.unresolvedAllergy;
+      emit({
+        type: "clarification_required",
+        text:
+          "Excluded " +
+          local.allergens.join(", ") +
+          ". " +
+          (local.reviewDiscovery === "dish"
+            ? "Kaunsi dish chahiye?"
+            : "Dish, budget aur delivery time check karke dobara bhejein.") +
+          " Cart unchanged.",
+      });
+      return;
+    }
+  }
   if (
     mentionsAllergy &&
     (intent.action === "clarify" || !intent.allergens?.length)
