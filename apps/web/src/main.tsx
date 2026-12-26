@@ -295,6 +295,37 @@ type Snapshot = {
   conversation: Conversation;
 };
 type Tab = "Chat" | "Explore" | "Profile";
+function CancelOrder({
+  blocked,
+  cancel,
+}: {
+  blocked: boolean;
+  cancel: () => void;
+}) {
+  const [review, setReview] = useState(false);
+  if (!review)
+    return (
+      <button disabled={blocked} onClick={() => setReview(true)}>
+        Cancel order
+      </button>
+    );
+  return (
+    <div className="stack" role="group" aria-label="Cancel this order?">
+      <strong role="status">Cancel this order?</strong>
+      <small>Cancellation is available only before preparation starts.</small>
+      <button onClick={() => setReview(false)}>Keep order</button>
+      <button
+        disabled={blocked}
+        onClick={() => {
+          setReview(false);
+          cancel();
+        }}
+      >
+        Confirm cancellation
+      </button>
+    </div>
+  );
+}
 function Workspace({
   initial,
   draft,
@@ -834,14 +865,11 @@ function Workspace({
             "PREPARING",
             "OUT_FOR_DELIVERY",
           ].includes(session.status ?? "") && (
-            <button
-              disabled={blocked}
-              onClick={() => {
-                if (confirm("Cancel this order?")) send("Cancel my order");
-              }}
-            >
-              Cancel order
-            </button>
+            <CancelOrder
+              key={state.orderId}
+              blocked={blocked}
+              cancel={() => send("Cancel my order")}
+            />
           )}
         </div>
       )}

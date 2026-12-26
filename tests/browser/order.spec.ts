@@ -89,8 +89,12 @@ for (const mobile of [false, true])
     await button("Track order").click();
     await expect(page.getByText(/Order status: PLACED/)).toBeVisible();
     await cart();
-    page.once("dialog", (d) => d.accept());
     await button("Cancel order").click();
+    await expect(button("Confirm cancellation")).toBeVisible();
+    await button("Keep order").click();
+    await expect(button("Confirm cancellation")).toHaveCount(0);
+    await button("Cancel order").click();
+    await button("Confirm cancellation").click();
     await expect(page.getByText(/Order status: CANCELLED/)).toBeVisible();
     expect(
       await page.evaluate(
