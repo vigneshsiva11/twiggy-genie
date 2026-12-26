@@ -66,7 +66,17 @@ export function detailedRequest(
   const clarify: Intent = { action: "clarify", language };
   const fees =
     /\b(?:(?:including|included in|after|with|plus) (?:all )?(?:delivery|fees|charges)|delivery (?:samet|mila ke|charges?|fees?)|all[- ]inclusive)\b/;
-  const text = normalize(input);
+  // Link an explicit event countdown to an arrival request for that same
+  // event. Preserve all intervening qualifiers for the normal safety grammar.
+  const text = normalize(
+    input
+      .replace(/\bhundered(?= rupees?\b)/g, "hundred")
+      .replace(/\b(?:my )?maximum budget is\b/g, "under")
+      .replace(
+        /^i have (?:a |an )?(meeting|call|class) in (\d+|[a-z]+) minutes?[., ]+((?:show|find|suggest|recommend)\b.+?)\b(?:arrive|get here) before (?:my |the )?\1\b/,
+        "$3arrive within $2 minutes",
+      ),
+  );
   if (
     /^(?:what's|what is|show|tell me) (?:my |the )?(?:cart )?(?:total|bill) (?:after|including|with) delivery(?: charges?| fees?)?$|^delivery mila ke (?:total|bill) kitna hai$/.test(
       text,

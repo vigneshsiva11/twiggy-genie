@@ -447,3 +447,19 @@ test("continuous session reviews cart edits and never auto-submits duplicates", 
   await button("Discard draft").click();
   await expect(page.getByLabel("Message Genie")).toHaveValue("");
 });
+
+test("continuous sessions keep long capture through pauses and review the complete draft", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  await page.getByLabel("Long request (50s)").check();
+  await page.getByText("Continuous voice", { exact: true }).click();
+  await button("Start continuous voice").click();
+  await expect(button("Stop")).toBeVisible();
+  await expect(page.getByLabel("Message Genie")).toHaveValue("");
+  await button("Stop").click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue(
+    "Show dosa without peanuts",
+  );
+  await button("Stop session").click();
+});

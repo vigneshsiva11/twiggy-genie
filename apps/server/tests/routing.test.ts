@@ -76,3 +76,23 @@ it("uses a stated event countdown only when delivery is tied to it", () => {
     ),
   ).toMatchObject({ action: "clarify" });
 });
+
+it("links a spoken event countdown to arrival and keeps the delivery ceiling", () => {
+  for (const amount of ["five hundred", "five hundered", "500"]) {
+    expect(
+      parseMessage(
+        "I have a call in forty minutes, show me vegetarian South Indian dishes preferably crispy dosa that can arrive before my call. My maximum budget is " +
+          amount +
+          " rupees including delivery",
+      ),
+    ).toMatchObject({
+      action: "search",
+      diet: "veg",
+      budget: 500,
+      includesFees: true,
+      preferredDish: true,
+      query: "crispy dosa",
+      filters: { maxEta: 40, cuisine: "south indian" },
+    });
+  }
+});

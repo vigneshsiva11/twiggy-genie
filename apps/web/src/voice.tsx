@@ -271,6 +271,7 @@ export function useVoice(
         }
         if (
           sessionRef.current === "running" &&
+          !longRequest &&
           automatic.current &&
           !lowConfidence &&
           /^(?:(?:show|find|search) (?:me )?(?:[a-z]+ ){0,2}[a-z]+|view cart|track order|[a-z]+ dikhao)[.!?]?$/i.test(
@@ -612,7 +613,7 @@ export function useVoice(
                     disabled={blocked || occupied || installing}
                     onClick={() => {
                       allow(true);
-                      setLongRequest(false);
+                      // Preserve long capture across turns until the user stops it.
                       sessionState("running");
                     }}
                   >
