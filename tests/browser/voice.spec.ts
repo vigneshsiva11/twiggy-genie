@@ -474,3 +474,17 @@ test("continuous sessions keep long capture through pauses and review the comple
   );
   await button("Stop session").click();
 });
+test("sound with no transcript retries only once in continuous mode", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  await page.getByText("Continuous voice", { exact: true }).click();
+  await page.evaluate(() => {
+    document.body.dataset.failure = "sound";
+  });
+  await button("Start continuous voice").click();
+  await expect(page.getByText("Voice session needs attention")).toBeVisible();
+  await page.waitForTimeout(900);
+  await expect(page.locator("body")).toHaveAttribute("data-starts", "2");
+  await expect(button("Send message")).toBeDisabled();
+});

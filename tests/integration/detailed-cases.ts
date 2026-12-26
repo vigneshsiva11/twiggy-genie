@@ -305,3 +305,140 @@ export const detailedCases: [string, string, Expected][] = [
     },
   ],
 ];
+
+const voiceReads: [string, string, number, number][] = [
+  [
+    "I am looking for a vegetarian dinner that can arrive within 32 minutes I prefer a wrap under 420 including delivery",
+    "wrap",
+    420,
+    32,
+  ],
+  [
+    "Show vegetarian idli within 41 minutes under 315 including delivery don't add anything",
+    "idli",
+    315,
+    41,
+  ],
+  [
+    "Suggest vegetarian pasta under 370 including delivery that can arrive within 36 minutes",
+    "pasta",
+    370,
+    36,
+  ],
+  [
+    "Find vegetarian sandwich within twenty minutes under 290 including delivery do not add anything",
+    "sandwich",
+    290,
+    20,
+  ],
+  [
+    "I am looking for vegetarian lunch that can array within 45 minutes I would prefer your dosa under 385 including delivery",
+    "dosa",
+    385,
+    45,
+  ],
+  [
+    "Show me vegetarian rice under 270 including delivery within 39 minutes",
+    "rice",
+    270,
+    39,
+  ],
+  [
+    "Recommend vegetarian biryani within 28 minutes under 440 including delivery don't add anything yet",
+    "biryani",
+    440,
+    28,
+  ],
+  [
+    "Find vegetarian pizza within 50 minutes under 460 including delivery please",
+    "pizza",
+    460,
+    50,
+  ],
+  [
+    "Mujhe veg dosa dikhao 29 minutes mein delivery ke saath 320 ke andar abhi kuch add mat karna",
+    "dosa",
+    320,
+    29,
+  ],
+  [
+    "Mujhe vegetarian rice dikhao delivery mila ke 360 ke andar 33 minutes mein",
+    "rice",
+    360,
+    33,
+  ],
+  [
+    "Aaj mujhe veg sandwich dikhao 27 minutes mein 380 ke andar delivery ke saath",
+    "sandwich",
+    380,
+    27,
+  ],
+  [
+    "Mujhe vegetarian idli dikhao 34 minutes mein delivery ke saath 275 ke andar",
+    "idli",
+    275,
+    34,
+  ],
+  [
+    "Mujhe veg pasta dikhao 46 minutes mein delivery mila ke 410 ke andar abhi kuch add mat karna",
+    "pasta",
+    410,
+    46,
+  ],
+  [
+    "Mujhe veg cutlet dikhao delivery ke saath 260 ke andar 22 minutes mein",
+    "cutlet",
+    260,
+    22,
+  ],
+  [
+    "मुझे आज डिनर के लिए शाकाहारी पुलाव चाहिए ३८ मिनट के अंदर डिलीवरी के साथ बजट ₹३७० है विकल्प दिखाओ",
+    "pulao",
+    370,
+    38,
+  ],
+  [
+    "मुझे veg wrap चाहिए 26 मिनट के अंदर डिलीवरी के साथ बजट 330 है अभी कुछ ऐड मत करना",
+    "wrap",
+    330,
+    26,
+  ],
+  [
+    "शाकाहारी पास्ता दिखाओ 42 मिनट के अंदर डिलीवरी के साथ अधिकतम बजट ₹390 है",
+    "pasta",
+    390,
+    42,
+  ],
+  [
+    "आज मुझे वेज पनीर रैप चाहिए बजट ₹450 डिलीवरी के साथ 35 मिनट के अंदर ऑप्शन दिखाओ",
+    "paneer wrap",
+    450,
+    35,
+  ],
+  [
+    "मुझे वेज मसाला डोसा चाहिए ३१ मिनट के अंदर डिलीवरी के साथ मेरा बजट ₹३०५ है",
+    "masala dosa",
+    305,
+    31,
+  ],
+  [
+    "आज मुझे veg idli चाहिए डिलीवरी के साथ बजट ₹265 है 24 मिनट के अंदर विकल्प दिखाओ",
+    "idli",
+    265,
+    24,
+  ],
+];
+voiceReads.forEach(([text, query, budget, maxEta], index) =>
+  detailedCases.push([
+    "R2-" + (index + 1),
+    text,
+    {
+      action: "search",
+      diet: "veg",
+      budget,
+      query,
+      includesFees: true,
+      filters: { maxEta },
+    },
+  ]),
+);

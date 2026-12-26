@@ -1,16 +1,13 @@
-import { Failure } from "../../../../packages/contracts/src/index.js";
+import { Failure, allergen } from "../../../../packages/contracts/src/index.js";
 import {
   tighten,
   type Actor,
 } from "../../../../packages/commerce/src/context.js";
 import { connectTools } from "./adapter.js";
-import { interpretGemini } from "./provider.js";
-import { reconcileRead } from "./reconcile.js";
-import { needsDiscoveryInterpretation } from "./routing.js";
+import { interpret, pendingRead } from "./semantic.js";
 import { parseMessage } from "./language.js";
 import { orchestrate } from "./orchestrator.js";
 import {
-  intentSchema,
   eventSchema,
   type Event,
   type State,
@@ -25,21 +22,6 @@ import {
 } from "./conversations.js";
 
 type Metrics = { duration_ms: number; tokens: number; tool_count: number };
-async function interpret(
-  text: string,
-  state: State,
-  signal: AbortSignal,
-  metrics: Metrics,
-): Promise<Intent> {
-  const local = parseMessage(text);
-  if (local && !needsDiscoveryInterpretation(text, local))
-    return intentSchema.parse(local);
-  if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL)
-    return { action: "clarify", language: state.language };
-  const result = await interpretGemini(text, state, signal);
-  metrics.tokens = result.tokens;
-  return reconcileRead(text, result.intent, state);
-}
 async function respond(
   actor: Actor,
   message: Message,
@@ -67,33 +49,88 @@ async function respond(
     state.candidates = [];
     emit({
       type: "clarification_required",
-      text: /[\u0900-\u097f]|\b(?:mujhe|hai)\b/u.test(text)
-        ? "Kis ingredient se allergy hai? Ingredient ka naam aur ‘एलर्जी है’ boliye. Tab tak search aur order roke hain. Cart nahi badla."
-        : "Which ingredient are you allergic to? Say ‘I am allergic to’ followed by the ingredient. Search and ordering are paused. Cart unchanged.",
-    });
-  }
-  if (state.unresolvedAllergy || suspect) {
-    const answer = parseMessage(text);
-    if (
-      suspect ||
-      answer?.action !== "restrict" ||
-      !answer.allergens?.length ||
-      !mentionsAllergy ||
-      message.confirmationId
-    )
-      return askAllergy();
-    await tighten(actor, { allergens: answer.allergens });
-    delete state.unresolvedAllergy;
-    emit({
-      type: "message_completed",
       text:
-        "Confirmed exclusion: " +
-        answer.allergens.join(", ") +
-        ". Please repeat your food request. Cart unchanged.",
+        (state.pendingDiscovery
+          ? "Saved search: " +
+            [
+              state.pendingDiscovery.diet,
+              state.pendingDiscovery.query,
+              state.pendingDiscovery.filters?.cuisine,
+              state.pendingDiscovery.budget &&
+                "≤₹" + state.pendingDiscovery.budget,
+            ]
+              .filter(Boolean)
+              .join(" ") +
+            ". "
+          : "") +
+        (/[\u0900-\u097f]|\b(?:mujhe|hai)\b/u.test(text)
+          ? "Kis ingredient se allergy hai? Ingredient ka naam aur ‘एलर्जी है’ boliye. Tab tak search aur order roke hain. Cart nahi badla."
+          : "Which ingredient are you allergic to? Say ‘I am allergic to’ followed by the ingredient. Search and ordering are paused. Cart unchanged."),
     });
-    return;
   }
-  if (mentionsAllergy) state.unresolvedAllergy = true;
+  let resumed: Intent | undefined;
+  let confirmed = "";
+  if (state.unresolvedAllergy || suspect) {
+    const ingredient = allergen.safeParse(
+      text.trim().replace(/^(?:पीनट|मूंगफली)$/, "peanut"),
+    );
+    const answer = parseMessage(text);
+    const confirmedAllergens = ingredient.success
+      ? [ingredient.data]
+      : answer?.action === "restrict" && mentionsAllergy
+        ? answer.allergens
+        : undefined;
+    if (!suspect && confirmedAllergens?.length && !message.confirmationId) {
+      await tighten(actor, { allergens: confirmedAllergens });
+      delete state.unresolvedAllergy;
+      confirmed =
+        "Confirmed exclusion: " + confirmedAllergens.join(", ") + ". ";
+      resumed = state.pendingDiscovery;
+      delete state.pendingDiscovery;
+      if (!resumed) {
+        emit({
+          type: "message_completed",
+          text: confirmed + "Please repeat your food request. Cart unchanged.",
+        });
+        return;
+      }
+      resumed = {
+        ...resumed,
+        allergens: [
+          ...new Set([...(resumed.allergens ?? []), ...confirmedAllergens]),
+        ],
+      };
+    } else {
+      if (
+        !message.confirmationId &&
+        !suspect &&
+        answer?.action === "cart" &&
+        !answer.operation
+      ) {
+        // Leave the suspended discovery untouched for informational reads.
+        resumed = answer;
+      } else {
+        if (
+          !message.confirmationId &&
+          !suspect &&
+          answer?.action === "search"
+        ) {
+          state.pendingDiscovery = pendingRead(answer);
+        } else if (
+          suspect ||
+          message.confirmationId ||
+          /(?:चाहिए|दिखाओ|\b(?:show|find|suggest|dikhao|chahiye|instead|cancel|forget|stop)\b)/u.test(
+            text,
+          ) ||
+          answer?.operation ||
+          (answer && answer.action !== "clarify")
+        )
+          delete state.pendingDiscovery;
+        return askAllergy();
+      }
+    }
+  }
+  if (mentionsAllergy && !resumed) state.unresolvedAllergy = true;
   if (message.confirmationId || explicit.test(message.text)) {
     if (mentionsAllergy) return askAllergy();
     const result = await confirm(actor, message, state, signal, checkpoint);
@@ -106,7 +143,15 @@ async function respond(
   delete state.pending;
   let intent: Intent;
   try {
-    intent = await interpret(message.text, state, signal, metrics);
+    intent =
+      resumed ??
+      (await interpret(
+        message.text,
+        state,
+        signal,
+        metrics,
+        message.source === "voice",
+      ));
   } catch (error) {
     if (
       mentionsAllergy &&
@@ -116,6 +161,12 @@ async function respond(
     )
       return askAllergy();
     throw error;
+  }
+  if (intent.uncertainFields?.includes("allergen")) {
+    if (intent.allergens?.length)
+      await tighten(actor, { allergens: intent.allergens });
+    state.pendingDiscovery = pendingRead(intent);
+    return askAllergy();
   }
   // A deterministic partial read can bind an explicit restriction without
   // authorizing any action. Never rely on model fields for this exception.
@@ -172,6 +223,8 @@ async function respond(
       state,
       text: message.text,
       emit: (event) => {
+        if (event.type === "message_completed" && confirmed)
+          return emit({ ...event, text: confirmed + (event.text ?? "") });
         if (event.type !== "confirmation_required") return emit(event);
         // The MCP terminal fallback instructions are irrelevant to this trusted chat.
         const preview = event.data as Record<string, unknown>;

@@ -1130,3 +1130,124 @@ it("a second unclear allergy still pauses discovery", async () => {
   expect(r.last.text).toContain("Kis ingredient");
   expect((await send("Show idli")).last.type).toBe("clarification_required");
 });
+const lostAllergy =
+  "मुझे वेजिटेरियन बिरयानी चाहिए मुझे पीने से एलर्जी है डिलीवरी केस का मेरा मैक्सिमम बजट 400 है जल्दी डिलीवरी वेल ऑप्शंस दिखाओ अभी कॉल्ड मन कच";
+const clearAllergy =
+  "मुझे आज लंच के लिए वेजिटेरियन बिरयानी चाहिए मुझे पीनट से एलर्जी है डिलीवरी के साथ मेरा मैक्सिमम बजट ₹400 है जल्दी डिलीवरी वाले ऑप्शंस दिखाओ और अभी को छेड़ मत करना";
+const spoken = { source: "voice" };
+it("retains a read-only search across an unclear allergen and resumes exactly once", async () => {
+  const { send, cart } = await chat();
+  const before = await cart();
+  const first = await send(clearAllergy, spoken);
+  expect(first.last.type).toBe("message_completed");
+  expect(first.last.text).toContain("peanut");
+  const pending = await send(lostAllergy, spoken);
+  expect(pending.last.text).toContain("veg biryani ≤₹400");
+  expect(pending.events.some((e) => e.type === "tool_started")).toBe(false);
+  const resumed = await send("पीनट से एलर्जी है", spoken);
+  expect(resumed.last.text).toContain("Confirmed exclusion");
+  expect(resumed.last.text).toContain("Fees verify");
+  expect(resumed.events.filter((e) => e.type === "tool_started")).toEqual([
+    { type: "tool_started", data: { name: "search_restaurants" } },
+  ]);
+  expect(
+    (await send("पीनट से एलर्जी है", spoken)).events.some(
+      (e) => e.type === "tool_started",
+    ),
+  ).toBe(false);
+  expect(await cart()).toEqual(before);
+});
+it("replaces suspended discovery with Jain dinner and keeps the allergy gate", async () => {
+  const { send, cart } = await chat();
+  await send(lostAllergy, spoken);
+  const next = await send(
+    "आज मुझे जैन पुलाव चाहिए डिलीवरी के साथ बजट ₹300 है विकल्प दिखाओ",
+    spoken,
+  );
+  expect(next.last.text).toContain("jain pulao ≤₹300");
+  expect(next.events.some((e) => e.type === "tool_started")).toBe(false);
+  const result = await send("I am allergic to peanuts", spoken);
+  expect(result.last.text).toContain("jain");
+  expect(result.last.text).toContain("≤₹300");
+  expect((await cart()).items).toEqual([]);
+});
+it("does not turn a pending read into an edit or drop safety on a cart read", async () => {
+  const { send, cart } = await chat();
+  await send(lostAllergy, spoken);
+  expect((await send("show my cart")).last.type).toBe("message_completed");
+  expect((await send("add D0001")).last.type).toBe("clarification_required");
+  expect(
+    (await send("I am allergic to peanuts")).events.some(
+      (e) => e.type === "tool_started",
+    ),
+  ).toBe(false);
+  expect((await cart()).items).toEqual([]);
+});
+it("uses bounded semantic interpretation on long Hindi and recovers independently on a 429", async () => {
+  const { send } = await chat();
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  const generate = vi.fn(async () => new Response("", { status: 429 }));
+  vi.stubGlobal("fetch", generate);
+  expect((await send(clearAllergy, spoken)).last.type).toBe(
+    "message_completed",
+  );
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+it("reconciles an unfamiliar code-switched food span, rejects substitution and keeps the hard cap", async () => {
+  const { send, cart } = await chat();
+  vi.stubEnv("GEMINI_API_KEY", randomUUID());
+  vi.stubEnv("GEMINI_MODEL", "test");
+  let query = "falafel";
+  const generate = vi.fn(async () =>
+    Response.json({
+      candidates: [
+        {
+          finishReason: "STOP",
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  action: "search",
+                  language: "hi",
+                  query,
+                  budget: 999,
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", generate);
+  const request = "आज मुझे वेज falafel चाहिए डिलीवरी के साथ बजट ₹315 है विकल्प दिखाओ";
+  const r = await send(request, spoken);
+  expect(r.last.type).toBe("message_completed");
+  expect(r.last.text).toContain("≤₹315");
+  expect(r.events).toContainEqual({
+    type: "tool_started",
+    data: { name: "search_restaurants" },
+  });
+  query = "pizza";
+  const unsafe = await send(request, spoken);
+  expect(unsafe.last.type).toBe("clarification_required");
+  expect(unsafe.events.some((e) => e.type === "tool_started")).toBe(false);
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect((await cart()).items).toEqual([]);
+});
+it("rejects conflicting caps and accepts just the missing ingredient for suspended reads", async () => {
+  const { send } = await chat();
+  const conflict = await send(
+    "मुझे वेज डोसा चाहिए बजट ₹350 बजट ₹410 डिलीवरी के साथ विकल्प दिखाओ",
+    spoken,
+  );
+  expect(conflict.events.some((e) => e.type === "tool_started")).toBe(false);
+  await send(lostAllergy, spoken);
+  const resumed = await send("peanut", spoken);
+  expect(resumed.last.text).toContain("Confirmed exclusion");
+  expect(resumed.events).toContainEqual({
+    type: "tool_started",
+    data: { name: "search_restaurants" },
+  });
+});

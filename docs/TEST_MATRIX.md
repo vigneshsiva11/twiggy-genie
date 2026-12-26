@@ -197,3 +197,9 @@ Voice follow-up coverage includes ambiguous spoken allergens (no tools), switchi
 ### M6B.5H-R allergy clarification loop
 
 Test a standalone peanut restriction followed by mixed-script and Hindi discovery, with the same exclusion restated. Each clear request must search once without cart edits. A lost dish prompts for the dish while retaining the exclusion. A second ambiguous allergy still blocks the next search.
+
+### M6B.5H-R2
+
+- Detailed requests R2-1 through R2-20 exercise authenticated voice-text input in English, Roman Hinglish and mixed script. The harness checks extraction, MCP query, hard limits, catalog rows when returned, and an unchanged cart. A verified empty result is distinct from a recommendation.
+- Genie integration tests cover both corrupted recordings as text, resumption after explicit exclusion, replacement with Jain discovery, cart inspection, conflicting budgets, a simulated provider 429 and rejection of a fabricated dish substitution.
+- Browser coverage simulates sound without a transcript and requires exactly one retry. Real recordings, playback and relistening remain a separate human gate.

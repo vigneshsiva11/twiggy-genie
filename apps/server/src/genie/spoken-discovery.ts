@@ -73,14 +73,17 @@ const dishes = new Set(
     " ",
   ),
 );
-export function spokenDiscovery(input: string): Intent | undefined {
+export function spokenDiscovery(
+  input: string,
+  proposedDish?: string,
+): Intent | undefined {
   if (!/[\u0900-\u097f]/u.test(input) || !/बजट|budget|₹|maximum/.test(input))
     return;
   const tokens = input
     .replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 2406))
     .replace(/₹\s*/g, "₹")
     .split(/[\s,।!?]+/)
-    .map((w) => words.get(w) ?? w);
+    .map((w) => words.get(w.replace(/^(ऑप्श)(?:ंस|न्स)$/u, "$1न")) ?? w);
   if (
     !tokens.some((w) =>
       ["chahiye", "dikhao", "options", "दिखाकर", "show", "suggest"].includes(w),
@@ -101,6 +104,17 @@ export function spokenDiscovery(input: string): Intent | undefined {
   take(
     / (?:(?:और|aur|and) )?(?:abhi )?(?:(?:cart|card) (?:mein|मैं) |कार्टमैन )?(?:kuch )?(?:add|डालना) mat (?:karna|karo) /,
   );
+  // A terminal negative edit clause never authorizes a mutation. Only
+  // separate it if the request already explicitly asks to show options.
+  rest = rest.replace(
+    /( dikhao )(?:(?:और|aur|and) )?abhi (?:[\p{L}\p{M}]+ ){0,3}mat (?:karna|karo) $/u,
+    (clause: string) =>
+      /allerg|diet|veg|jain|peanut|soy|dairy|gluten|egg|delivery|budget|minutes|बिना|नहीं|मत|छोड़|परहेज/.test(
+        clause,
+      )
+        ? clause
+        : " dikhao ",
+  );
   const allergens: NonNullable<Intent["allergens"]> = [];
   for (const a of ["peanut", "dairy", "gluten", "soy"] as const) {
     if (take(new RegExp(" " + a + " (?:se |ki )?allergy(?: hai)? "))) {
@@ -117,7 +131,17 @@ export function spokenDiscovery(input: string): Intent | undefined {
   }
   // Keep a recognized exclusion even if the dish or limits need review.
   // A second unresolved allergy must still block all discovery.
-  if (rest.includes(" allergy ")) return unclear;
+  const missing = rest.includes(" allergy ");
+  if (missing) {
+    unclear.uncertainFields = ["allergen"];
+    // Preserve only a single unknown ingredient slot. Never treat a
+    // speech alternative or a previous exclusion as its confirmation.
+    if (
+      !take(/ [\p{L}\p{M}]+ (?:se |ki )?allergy(?: hai)? /u) ||
+      rest.includes(" allergy ")
+    )
+      return unclear;
+  }
   if (allergens.length) {
     unclear.allergens = allergens;
     unclear.reviewDiscovery = "constraints";
@@ -134,10 +158,37 @@ export function spokenDiscovery(input: string): Intent | undefined {
   const fees = take(
     / (?:delivery (?:चार्जेस|चार्ज|charges?|fees?) (?:मिलने ki|मिलाकर|milakar|मिला कर)|delivery (?:ke|ki) (?:साथ|saath)|including delivery|delivery included) /,
   );
+  // Delivery near an explicit cap with an unclear connector is
+  // conservatively inclusive. This keeps checkout blocked without fees.
+  const uncertainFees =
+    missing && !fees && take(/ delivery [\p{L}\p{M}]+ (?:का|ki|ke) /u);
   take(/ options दिखा (?:hai|हो) /);
+  // Segment the display clause from dish and constraint slots. A
+  // truncated trailing fragment cannot schedule any future edit.
+  if (
+    missing &&
+    preferFast &&
+    !/allerg|diet|veg|jain|peanut|soy|dairy|gluten|egg|delivery|budget|minutes|बिना|नहीं|परहेज/.test(
+      rest.split(" abhi ").at(-1) ?? "",
+    )
+  )
+    take(/ (?:वेल |वाले )?options dikhao abhi (?:[\p{L}\p{M}]+ ){1,3}$/u);
+  // The model may identify a new code-switched food noun. Require a
+  // literal span in a dish slot and independently consume every constraint.
+  // Never authorize a model substitution for a recognized dish.
+  const proposal = proposedDish?.trim().toLowerCase();
+  const grounded =
+    proposal &&
+    /^[a-z]{3,24}(?: [a-z]{3,24})?$/.test(proposal) &&
+    !/allerg|without|no |add|order|diet|veg|jain|meat|egg|milk|free|nut|soy|avoid|gluten|spice|spicy|limit|under|budget|price|delivery|hour|minute|mat |bina|nahi/.test(
+      proposal,
+    ) &&
+    (rest.includes(" " + proposal + " chahiye ") ||
+      rest.includes(" " + proposal + " dikhao "));
   const query: string[] = [];
   for (const w of rest.trim().split(/ +/)) {
-    if (dishes.has(w)) query.push(w);
+    if (dishes.has(w) || (grounded && proposal.split(" ").includes(w)))
+      query.push(w);
     else if (
       !/^(?:मुझे|आज|डिनर|लंच|लिए|ke|mujhe|aaj|dinner|lunch|liye|chahiye|तो|to|मेरा|mera|अगर|पॉसिबल|agar|possible|हो|वाले|options|दिखाकर|dikhao|show|suggest|please|abhi|हैं)$/.test(
         w,
@@ -153,15 +204,20 @@ export function spokenDiscovery(input: string): Intent | undefined {
   if (
     !query.length ||
     query.length > 2 ||
-    (query.length === 2 && !["masala", "paneer", "dal"].includes(query[0]))
+    (query.length === 2 &&
+      !(grounded && query.join(" ") === proposal) &&
+      !["masala", "paneer", "dal"].includes(query[0]))
   )
     return { ...unclear, reviewDiscovery: "dish" };
   return {
-    action: "search",
+    action: missing ? "clarify" : "search",
+    ...(missing ? { reviewDiscovery: "allergy" as const } : {}),
     language: "hi",
     query: query.join(" "),
     budget: Number(price[1]),
-    includesFees: Boolean(fees),
+    includesFees: Boolean(fees || uncertainFees),
+    ...(missing ? { uncertainFields: ["allergen" as const] } : {}),
+    noAction: true,
     preferFast,
     ...(diet === "veg" || diet === "jain" ? { diet } : {}),
     ...(allergens.length ? { allergens } : {}),

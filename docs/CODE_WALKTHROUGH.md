@@ -39,6 +39,7 @@ After revalidation, a conditional database update consumes the proof only if sti
 ## 6. Verify the path
 
 Run pnpm test from the repository root after setup. [MCP tests](../tests/integration/mcp.test.ts) start a real loopback HTTP listener, connect the official SDK client and test both consent paths, malicious input and races. The test client simulates the human answers for fixtures only. [Lifecycle tests](../tests/integration/lifecycle.test.ts) use a separate Node process to check recovery. See the [test matrix](TEST_MATRIX.md) for evidence.
+
 ## 7. Follow one Genie conversation
 
 1. **Receive.** [Chat routes](../apps/server/src/routes/genie.ts) take the authenticated actor and validate a message. The [repository](../apps/server/src/genie/conversations.ts) reserves its UUID. If the same completed request arrives twice, the saved stream is replayed without adding food again.
@@ -83,3 +84,13 @@ The catalog does not quote mandatory charges. Search results are preliminary dis
 Chrome can return several alternatives for each part of a recording. The review panel keeps the original draft and offers up to five alternatives, each varying a single segment. Selecting one replaces the draft. Review edits before sending. Browser support and candidate quality vary by device and language. No audio or alternative list goes to the Genie backend.
 
 The conversation stores an unresolved allergy flag in its existing JSON state. Ambiguous allergy speech clears pending selections and checkout intent. Genie waits for a standalone explicit restriction before accepting another request. The commerce service applies the restriction before the flag clears. This guard is conversation scoped. It cannot recover an allergy omitted entirely by speech recognition or change independent sessions. Delivery fees remain unverified.
+
+### M6B.5H-R2 investigation before repair
+
+The voice client supplies one reviewed transcript. It retains alternatives locally. The original turn is stored by conversation reservation. Previously service.interpret returned parseMessage immediately when routing excluded a partial reviewDiscovery. spokenDiscovery discarded the entire read on residual words. The first observed failure preserved peanut but discarded the food search. The second returned before parsing price or diet. Only unresolvedAllergy survived finish, so the next turn was treated exclusively as a restriction answer. No normalized discovery survived to resume. In continuous mode an empty recognition end after sound immediately entered error, even after playback released the microphone.
+
+The repair in semantic.ts routes long or uncertain discovery speech to the configured structured interpreter. Local evidence and reconciliation still determine which fields may reach commerce. The remote schema separates hard budget from preferredPrice and records uncertainty separately from action. A new code-switched dish proposal must occupy a literal food slot with the rest of the request independently parsed. An unavailable model falls back to verified local fields or clarification.
+
+Conversation state stores a normalized pendingDiscovery projection separately from the original message. An unanswered allergy blocks recommendations. A new supported search can replace the pending one, a cart read can inspect the existing cart and an edit cannot be queued. Only an explicit ingredient answer applies the restriction through tighten and resumes one read. No confirmation, operation or dish selection is part of the projection. An ambiguous delivery phrase beside a cap is treated conservatively as fee-inclusive.
+
+A continuous voice session retries one empty recognition after sound. The existing session effect manages restart and cancellation. A second failure requires manual recovery. The browser still owns transcript quality.

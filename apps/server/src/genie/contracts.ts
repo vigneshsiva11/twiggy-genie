@@ -19,7 +19,20 @@ const constraints = z.strictObject({
   excludeRestaurant: rid.optional(),
   exactName: z.string().max(100).optional(),
 });
+export const uncertainty = z.enum([
+  "dish",
+  "allergen",
+  "diet",
+  "budget",
+  "fees",
+  "eta",
+  "quantity",
+  "action",
+  "reference",
+]);
 export const intentSchema = z.strictObject({
+  uncertainFields: z.array(uncertainty).max(9).optional(),
+  noAction: z.boolean().optional(),
   preferFast: z.boolean().optional(),
   reviewDiscovery: z.enum(["constraints", "allergy", "dish"]).optional(),
   includesFees: z.boolean().optional(),
@@ -65,7 +78,25 @@ export const intentSchema = z.strictObject({
   language,
 });
 export type Intent = z.infer<typeof intentSchema>;
+// Only this projection can cross the clarification boundary. No operation,
+// dish ID, ordinal, replacement, payment or confirmation can be resumed.
+export const pendingDiscoverySchema = intentSchema
+  .pick({
+    language: true,
+    query: true,
+    filters: true,
+    diet: true,
+    allergens: true,
+    budget: true,
+    preferredPrice: true,
+    preferredDish: true,
+    includesFees: true,
+    preferFast: true,
+    quantity: true,
+  })
+  .extend({ action: z.literal("search"), noAction: z.literal(true) });
 export const stateSchema = z.object({
+  pendingDiscovery: pendingDiscoverySchema.optional(),
   unresolvedAllergy: z.boolean().optional(),
   includesFees: z.boolean().optional(),
   language,

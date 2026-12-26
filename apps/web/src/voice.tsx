@@ -77,6 +77,7 @@ export function useVoice(
   const sessionRef = useRef(session);
   const [autoSend, setAutoSend] = useState(false);
   const automatic = useRef(false);
+  const emptyRetried = useRef(false);
   const pending = useRef(false);
   const playbackEpoch = useRef(0);
   const latestSend = useRef(sendVoice);
@@ -137,6 +138,7 @@ export function useVoice(
     audible.current = active && enabled && spoken;
   }, [active, enabled, spoken]);
   function sessionState(next: typeof session) {
+    if (next !== "running") emptyRetried.current = false;
     sessionRef.current = next;
     setSession(next);
   }
@@ -212,7 +214,7 @@ export function useVoice(
       return;
     }
     pending.current = false;
-    report("");
+    report(emptyRetried.current ? "Retrying once. Please speak again." : "");
     change("Waiting for microphone…");
     try {
       const current = new EngineClass();
@@ -239,8 +241,24 @@ export function useVoice(
             previous === "Waiting for microphone…" ? "Listening…" : previous,
           );
       };
+      function retryEmpty() {
+        if (
+          !heardSound ||
+          sessionRef.current !== "running" ||
+          emptyRetried.current
+        )
+          return false;
+        emptyRetried.current = true;
+        discard();
+        report(
+          "Sound detected but no transcript. Retrying once. Please speak again.",
+        );
+        // The existing session effect owns the only restart timer.
+        return true;
+      }
       current.onerror = ({ error }) => {
         if (!valid()) return;
+        if (error === "no-speech" && retryEmpty()) return;
         failSession();
         discard();
         report(error === "no-speech" ? noResult() : failure(error));
@@ -260,9 +278,11 @@ export function useVoice(
         mic.current = null;
         change("");
         if (!text) {
+          if (retryEmpty()) return;
           failSession();
           return report(noResult());
         }
+        emptyRetried.current = false;
         if (text.length > 600) {
           failSession();
           return report("Try a shorter, clearer request.");

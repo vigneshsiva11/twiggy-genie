@@ -63,7 +63,7 @@ it.each(detailedCases)("%s controlled request", async (id, text, want) => {
     };
   });
   const key = randomUUID();
-  const source = id === "E02" ? "voice" : "typed";
+  const source = id === "E02" || id.startsWith("R2-") ? "voice" : "typed";
   const last = await send(text, source, key);
   const cart = (await call(token, "cart").expect(200)).body;
   const data = z
@@ -103,6 +103,7 @@ it.each(detailedCases)("%s controlled request", async (id, text, want) => {
     expect(calls.some((c) => c.name === "search_restaurants")).toBe(true);
     expect(last.type).toBe("message_completed");
     const args = calls.find((c) => c.name === "search_restaurants")!.args;
+    if (id.startsWith("R2-")) expect(args.q).toBe(want.query);
     if (want.filters) expect(args).toMatchObject(want.filters);
     if (want.budget)
       expect(args.maxPrice).toBe(
