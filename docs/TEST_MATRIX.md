@@ -256,3 +256,18 @@ The 60 discovery cases in evaluation/catalog-voice.mjs use authenticated voice-s
 | Hindi | 12/15 | 15/15 |
 
 The initial run had 11 unnecessary clarifications and three query mismatches. The post-change run found 40 eligible searches and 20 verified empty searches. Three requests required an ingredient before search. The cart sequence after a soft-price search checks another user's denial, duplicate message handling, one to two to one and a final read. The initial score used the original search assertions. The final run also checks preference flags, no-match language, fee warnings, cart edits and isolation. Results are diagnostic on cases used for repair, not held-out human speech accuracy.
+
+## M6B.6 delivery pricing
+
+This replaces the earlier unknown-fee behavior. The catalog supplies no delivery price schedule. The server now quotes the documented simulation tariff for saved same-city addresses. An unavailable quote blocks approval.
+
+| Check | Evidence |
+|---|---|
+| Distance boundaries, quantity, overflow, one charge per basket and threshold crossing | `packages/policy/tests/pricing.test.ts` |
+| Real SDK menu, cart, address change, stale proof, soft warning, strict limit, explicit revision, foreign city, idempotency, tracking and cancellation | `tests/integration/mcp.test.ts` |
+| English, Hinglish and Hindi requests, no cart mutation, persistent caps and quote arithmetic | `tests/integration/genie.test.ts` |
+| Independent distance, fee and candidate checks with the private dataset | `evaluation/catalog-voice.test.mjs` |
+| Private 40-intent audit | `evaluation/official.spec.mjs` checks SQL subtotal, separate distance calculation and fee-inclusive budget. Three group requests required an explicitly selected local alternative. A successful preview does not mean the exact dish existed locally. |
+| Desktop and mobile review, lost responses and voice recovery | `tests/browser/order.spec.ts` and `voice.spec.ts` |
+
+The browser tests use a synthetic catalog. Voice regression uses scripted inputs and does not measure human microphone recognition. Production approval requires a separate human action.

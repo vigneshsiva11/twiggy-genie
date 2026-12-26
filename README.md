@@ -232,4 +232,10 @@ See [voice verification](docs/VOICE_CHECKS.md) for offline language availability
 
 Choose Start Ordering or select an example and sign in. Examples open as editable drafts. Scroll up to read older results while Genie works, then use Jump to latest to resume following replies. Open Voice and choose the language before recording. Check the dish, quantity, restrictions and price limit before sending. If the browser hears sound without returning words, check the language or type the request. Checkout still requires separate typed approval.
 
-For an explicit ceiling including delivery, Genie can show candidate dish prices. The catalog has no authoritative delivery or mandatory charge quote. Such a session cannot check out until the final total can be verified. Approximate price preferences rank the returned options without raising an existing hard ceiling. Apply migration 0003 before running this version.
+### Delivery pricing and limits
+
+The catalog specifies item prices and preparation times. It supplies no delivery tariff, tax or discount schedule. The simulation uses the same straight-line distance as ETA, rounded once to metres. Within the saved address city, the first 10 km are free. Each additional started km costs ₹5 with a ₹50 maximum per order. This keeps short trips free and bounds the distance surcharge. No other charges apply.
+
+Discovery quotes cover the indicated quantity ordered alone. The cart charges delivery once for the whole basket. Check quote_status and payable_rupees before relying on a total. Without a usable address, the displayed item subtotal cannot authorize checkout. A preview lasts up to five minutes. Address, price, restrictions, availability and cart changes can invalidate it sooner.
+
+The lowest active hard limit applies to the final INR total. Use the cart’s Change hard limit form to explicitly revise it. PATCH /api/session/budget accepts previous, next and the exact instruction SET LIMIT followed by the new amount or CLEAR LIMIT with null next. This invalidates approvals. The server still requires explicit order confirmation, separate acknowledgment above the usual budget and additional approval above ₹2,000.

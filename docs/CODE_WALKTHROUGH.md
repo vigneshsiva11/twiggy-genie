@@ -73,17 +73,17 @@ Gemini classification has a 20-second deadline across both attempts. Only HTTP 5
 4. discover and orchestrate in apps/server/src/genie/orchestrator.ts resolve the current candidate list, selected dish and versioned cart. For “isse sasta” a known reference supplies the upper price bound. Multiple options without a selection require clarification. A different restaurant search matches the dish name and excludes the previous restaurant.
 5. apps/server/src/mcp/tools.ts validates search inputs. packages/commerce/src/restaurants/index.ts checks actual catalog fields, distance and policy. packages/commerce/src/carts/index.ts locks the cart, checks version and writes the recovery receipt within the transaction. The frontend refreshes from the authenticated backend.
 
-### Complex requests and unknown delivery fees
+### Complex requests and delivery fees
 
 `apps/server/src/genie/detailed.ts` handles read-only modifiers before the ordinary command grammar. It distinguishes a stated ceiling from an approximate ranking target. The authenticated session keeps the tighter hard budget. A preferred dish may be omitted in a second search, disclosed in the reply, with the other filters preserved. A menu follow-up resolves only against displayed candidates. A combined no-match message describes the filters applied. It does not claim a unique cause without evidence.
 
-The catalog does not quote mandatory charges. Search results are preliminary dish prices. Migration `0003_fee_quote.sql` records a session requirement for an authoritative fee quote when a hard ceiling includes delivery. The shared checkout transaction checks the requirement for preview and placement. It refuses checkout while a quote is unavailable. The saved profile budget remains distinct. Run migrations before starting the new backend.
+The session flag in migration 0003 records delivery-inclusive requests. Search and checkout now use the same delivery tariff. See the pricing section below.
 
 ### M6B.5H-R voice recovery
 
 Chrome can return several alternatives for each part of a recording. The review panel keeps the original draft and offers up to five alternatives, each varying a single segment. Selecting one replaces the draft. Review edits before sending. Browser support and candidate quality vary by device and language. No audio or alternative list goes to the Genie backend.
 
-The conversation stores an unresolved allergy flag in its existing JSON state. Ambiguous allergy speech clears pending selections and checkout intent. Genie waits for a standalone explicit restriction before accepting another request. The commerce service applies the restriction before the flag clears. This guard is conversation scoped. It cannot recover an allergy omitted entirely by speech recognition or change independent sessions. Delivery fees remain unverified.
+The conversation stores an unresolved allergy flag in its existing JSON state. Ambiguous allergy speech clears pending selections and checkout intent. Genie waits for a standalone explicit restriction before accepting another request. The commerce service applies the restriction before the flag clears. This guard is conversation scoped. It cannot recover an allergy omitted entirely by speech recognition or change independent sessions. Delivery pricing requires a saved same-city address.
 
 ### M6B.5H-R2 investigation before repair
 
@@ -116,3 +116,9 @@ A voice turn can contain a complete sentence with a missing article, a spoken nu
 An explicit requested ceiling and the effective hard session ceiling can differ. The commerce transaction in context.ts intersects restrictions. service.ts explains the earlier limit when it is lower, while orchestrator.ts sends the stricter price to search_restaurants. The profile's usual budget remains a preference. No fee quote or permission to increase a hard limit is implied.
 
 The health response includes X-Twiggy-Revision only if Render supplies a valid 40-character lowercase commit identifier. Health status alone cannot establish the deployed revision.
+
+## Delivery pricing and trusted approval
+
+Start with `packages/policy/src/pricing.ts`. The server prices integer rupee line items and adds a single simulated distance fee per basket. `packages/commerce/src/pricing.ts` checks the saved address city and uses the ETA distance. See README for the tariff. Search prices each candidate independently. An absent quote cannot establish delivered affordability. The cart exposes a nullable payable amount and a separate subtotal.
+
+In `packages/commerce/src/orders/checkout.ts`, preview and placement re-read the locked basket and pricing inputs. A changed fingerprint invalidates consent even at the same total. Orders already store both subtotal and total, so tracking derives the historical delivery fee by subtraction without a migration. Changing a session ceiling in `packages/commerce/src/context.ts` checks the previous value under the owner lock and expires existing approvals. This action is available only through the authenticated settings endpoint. Ordinary chat and tools can never raise a session limit.

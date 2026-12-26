@@ -8,6 +8,9 @@ const dish = z.object({
   spice_level: z.number(),
   price: z.number(),
   eta_minutes: z.number().optional(),
+  delivery_fee_rupees: z.int().nullable().optional(),
+  quoted_quantity: z.int().optional(),
+  delivered_total_rupees: z.int().nullable().optional(),
   restaurant_id: z.string(),
 });
 type Dish = z.infer<typeof dish>;
@@ -16,6 +19,9 @@ const cartSchema = z.object({
   version: z.int(),
   items: z.array(dish.extend({ quantity: z.int() })),
   total_rupees: z.int(),
+  subtotal_rupees: z.int(),
+  delivery_fee_rupees: z.int().nullable(),
+  quote_status: z.string(),
 });
 type Cart = z.infer<typeof cartSchema>;
 
@@ -87,6 +93,9 @@ async function discover(ctx: Context) {
   }
   const result = await ctx.tool("search_restaurants", {
     ...filters,
+    ...(intent.quantity && intent.quantity > 1
+      ? { portions: intent.quantity }
+      : {}),
     deliveryOnly: Boolean(
       filters.city ||
       filters.maxEta ||
@@ -97,6 +106,7 @@ async function discover(ctx: Context) {
     ...(Number.isFinite(price) ? { maxPrice: price } : {}),
     ...(q ? { q } : {}),
   });
+  ctx.addressRequired = result.quote_status === "address_required";
   state.filters = filters;
   const groups = z
     .array(
@@ -131,11 +141,15 @@ async function discover(ctx: Context) {
         /^(?:dosa|idli|biryani|pulao|sandwich|wrap|paratha|vada|noodles)$/i.test(
           q,
         )));
-  const relevant = direct.length || dishDelivery ? direct : matches;
+  const pool = direct.length || dishDelivery ? direct : matches;
+  const local = pool.filter((d) => d.delivered_total_rupees != null);
+  const relevant = local.length ? local : pool;
   if (intent.preferredPrice) {
     const target = intent.preferredPrice;
     relevant.sort(
-      (a, b) => Math.abs(a.price - target) - Math.abs(b.price - target),
+      (a, b) =>
+        Math.abs((a.delivered_total_rupees ?? a.price) - target) -
+        Math.abs((b.delivered_total_rupees ?? b.price) - target),
     );
   }
   if (intent.preferFast)
@@ -150,6 +164,39 @@ async function discover(ctx: Context) {
 }
 async function search(ctx: Context) {
   let choices = await discover(ctx);
+  if (ctx.addressRequired && !choices.length) {
+    ctx.emit({
+      type: "clarification_required",
+      text: say(
+        ctx,
+        "Save a default address to check delivery prices and availability.",
+        "Delivery price aur availability ke liye default address save karein.",
+      ),
+    });
+    return;
+  }
+  // An unavailable group selection can offer local alternatives only with a
+  // new explicit choice. Keep portion count, policy, price and ETA filters.
+  let localAlternatives = false;
+  if (
+    ctx.intent.operation === "portionSelection" &&
+    ctx.intent.query &&
+    !ctx.addressRequired &&
+    choices.length &&
+    choices.every((d) => d.delivered_total_rupees == null)
+  ) {
+    const words = ctx.intent.query.split(/\s+/);
+    delete ctx.state.query;
+    choices = await discover({
+      ...ctx,
+      intent: {
+        ...ctx.intent,
+        query: words.length > 1 ? words[0] : undefined,
+        includesFees: true,
+      },
+    });
+    localAlternatives = choices.length > 0;
+  }
   let alternative = false;
   // Only a stated preference may be removed. Preserve every other filter,
   // including the per-portion price cap and the session policy.
@@ -175,8 +222,14 @@ async function search(ctx: Context) {
       text:
         say(
           ctx,
-          `Which dish should I add for ${n} portions? Reply with its number to add all ${n}.`,
-          `${n} portions ke liye kaunsi dish add karun? Number batao.`,
+          (localAlternatives
+            ? "That dish is unavailable for delivery. These are different local alternatives. "
+            : "") +
+            `Which dish should I add for ${n} portions? Reply with its number to add all ${n}.`,
+          (localAlternatives
+            ? "Woh dish delivery ke liye nahi mili. Ye doosre local options hain. "
+            : "") +
+            `${n} portions ke liye kaunsi dish add karun? Number batao.`,
         ) + feeNote(ctx),
       data: { choices },
     });
@@ -262,19 +315,10 @@ async function search(ctx: Context) {
 }
 function feeNote(ctx: Context) {
   if (!ctx.intent.includesFees && !ctx.state.includesFees) return "";
-  return (
-    say(
-      ctx,
-      " Dish prices only. Delivery and mandatory charges are unknown. Final total unverified.",
-      " Sirf dish ki keemat hai. Delivery aur extra charges pata nahi hain. Final total verify nahi hua.",
-    ) +
-    (ctx.state.includesFees
-      ? say(
-          ctx,
-          " Checkout blocked until fees are verified.",
-          " Fees verify hone tak checkout band hai.",
-        )
-      : "")
+  return say(
+    ctx,
+    " Delivery included in quoted totals. Review the cart before checkout.",
+    " Quoted total mein delivery shamil hai. Checkout se pehle cart dekhein.",
   );
 }
 function reportCart(
@@ -285,12 +329,17 @@ function reportCart(
   const cart = cartSchema.parse(result);
   if (updated) ctx.emit({ type: "cart_updated", data: result });
   const text =
-    (ctx.intent.includesFees || ctx.state.includesFees
-      ? say(ctx, "Subtotal", "Dish subtotal")
-      : say(ctx, "Cart total", "Cart ka total")) +
-    " ₹" +
-    cart.total_rupees +
-    feeNote(ctx);
+    cart.delivery_fee_rupees == null && cart.items.length
+      ? "Subtotal ₹" +
+        cart.subtotal_rupees +
+        ". Delivery quote unavailable. Check your saved address and restaurant city."
+      : "Cart total ₹" +
+        cart.total_rupees +
+        " · Subtotal ₹" +
+        cart.subtotal_rupees +
+        " + delivery ₹" +
+        (cart.delivery_fee_rupees ?? 0) +
+        (cart.quote_status === "blocked" ? " · Review cart restrictions." : "");
   ctx.emit({ type: "message_completed", text, data: result });
 }
 
@@ -497,6 +546,8 @@ async function preview(ctx: Context) {
   const order = z
     .object({
       confirmationId: z.uuid(),
+      cartVersion: z.int(),
+      delivery: z.object({ id: z.uuid() }),
       total_rupees: z.int(),
       expiresAt: z.string(),
       requiredApprovals: z.array(z.string()).min(1),
@@ -505,6 +556,8 @@ async function preview(ctx: Context) {
   state.pending = {
     confirmationId: order.confirmationId,
     total: order.total_rupees,
+    cartVersion: order.cartVersion,
+    addressId: order.delivery.id,
     expiresAt: order.expiresAt,
     steps: order.requiredApprovals,
     step: 0,

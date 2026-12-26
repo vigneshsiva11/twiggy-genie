@@ -9,6 +9,9 @@ export type Dish = {
   id: string;
   name: string;
   price: number;
+  delivery_fee_rupees?: number | null;
+  quoted_quantity?: number;
+  delivered_total_rupees?: number | null;
   restaurant_id: string;
   city?: string;
   eta_minutes?: number;
@@ -24,6 +27,13 @@ export type Restaurant = {
 export type Cart = {
   version: number;
   total_rupees: number;
+  subtotal_rupees: number;
+  delivery_fee_rupees: number | null;
+  payable_rupees: number | null;
+  restaurant_name?: string;
+  eta_minutes?: number;
+  quote_status: string;
+  hard_budget_rupees?: number | null;
   items: (Dish & { quantity: number })[];
   warnings: { message: string }[];
   violations: { message: string }[];
@@ -45,6 +55,8 @@ export type Address = {
 export type Pending = {
   confirmationId: string;
   instruction: string;
+  cartVersion?: number;
+  addressId?: string;
   total: number;
   expiresAt: string;
   step: number;

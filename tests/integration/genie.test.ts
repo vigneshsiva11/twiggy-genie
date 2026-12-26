@@ -961,7 +961,7 @@ it("uses the model for incomplete discovery and restores the stated cap before M
     data: { name: "search_restaurants" },
   });
   expect(result.last.type).toBe("message_completed");
-  expect(result.last.text).toMatch(/pata nahi|unknown/i);
+  expect(result.last.text).toMatch(/Delivery included|delivery shamil/i);
   const choices = z
     .array(z.object({ price: z.number() }))
     .parse(result.data.choices);
@@ -989,7 +989,7 @@ it("searches on reviewed Hindi discovery without editing and enforces the allerg
         d.price <= 500 && (!i || choices[i - 1].eta_minutes <= d.eta_minutes),
     ),
   ).toBe(true);
-  expect(await cart()).toEqual(before);
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 500 });
   expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
 });
 it("asks for an unclear voice allergen, then searches in English with no stale language or edits", async () => {
@@ -1010,12 +1010,12 @@ it("asks for an unclear voice allergen, then searches in English with no stale l
     voice,
   );
   expect(result.last.type).toBe("message_completed");
-  expect(result.last.text).toContain("Checkout blocked");
+  expect(result.last.text).toContain("Delivery included");
   const calls = result.events.filter((e) => e.type === "tool_started");
   expect(calls.length).toBeGreaterThan(0);
   for (const call of calls)
     expect(call.data).toEqual({ name: "search_restaurants" });
-  expect(await cart()).toEqual(before);
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 400 });
 });
 it.each([
   "मुझे वेजिटेरियन बिरयानी चाहिए मुझे पीएचसी एनर्जी है डिलीवरी कॉस्ट की साथ मेरा मैक्सिमम बजट 400 है जल्दी डिलीवरी ऑप्शन वाले देखा है अभी कार्ड में कुछ ऐड मत करना",
@@ -1053,12 +1053,12 @@ it("runs the noisy English voice search through authenticated MCP", async () => 
     { source: "voice" },
   );
   expect(r.last.type).toBe("message_completed");
-  expect(r.last.text).toContain("Checkout blocked");
+  expect(r.last.text).toContain("Delivery included");
   expect(r.events).toContainEqual({
     type: "tool_started",
     data: { name: "search_restaurants" },
   });
-  expect(await cart()).toEqual(before);
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 400 });
 });
 it("retains an unresolved allergy when interpretation is unavailable", async () => {
   const { send } = await chat();
@@ -1089,8 +1089,8 @@ it("clarifies a lost dish then handles Roman Hindi with delivered limits", async
   expect(r.last.type).toBe("message_completed");
   expect(r.last.text).toContain("≤25 min");
   expect(r.last.text).toContain("≤₹350");
-  expect(r.last.text).toContain("Fees verify");
-  expect(await cart()).toEqual(before);
+  expect(r.last.text).toContain("delivery shamil");
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 350 });
 });
 it("does not reopen a confirmed allergy for Hindi discovery wording or a missing dish", async () => {
   const { send, cart } = await chat();
@@ -1110,7 +1110,7 @@ it("does not reopen a confirmed allergy for Hindi discovery wording or a missing
     const r = await send(text, voice);
     expect(r.last.type).toBe("message_completed");
     expect(r.last.text).toContain("peanut");
-    expect(r.last.text).toContain("Fees verify");
+    expect(r.last.text).toContain("delivery shamil");
     expect(r.events.filter((e) => e.type === "tool_started")).toEqual([
       { type: "tool_started", data: { name: "search_restaurants" } },
     ]);
@@ -1119,7 +1119,7 @@ it("does not reopen a confirmed allergy for Hindi discovery wording or a missing
   expect(lost.last.text).toContain("Kaunsi dish");
   expect((await send("Show idli")).last.type).toBe("message_completed");
   expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
-  expect(await cart()).toEqual(before);
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 350 });
 });
 it("a second unclear allergy still pauses discovery", async () => {
   const { send } = await chat();
@@ -1146,7 +1146,7 @@ it("retains a read-only search across an unclear allergen and resumes exactly on
   expect(pending.events.some((e) => e.type === "tool_started")).toBe(false);
   const resumed = await send("पीनट से एलर्जी है", spoken);
   expect(resumed.last.text).toContain("Confirmed exclusion");
-  expect(resumed.last.text).toContain("Fees verify");
+  expect(resumed.last.text).toContain("delivery shamil");
   expect(resumed.events.filter((e) => e.type === "tool_started")).toEqual([
     { type: "tool_started", data: { name: "search_restaurants" } },
   ]);
@@ -1155,7 +1155,7 @@ it("retains a read-only search across an unclear allergen and resumes exactly on
       (e) => e.type === "tool_started",
     ),
   ).toBe(false);
-  expect(await cart()).toEqual(before);
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 400 });
 });
 it("replaces suspended discovery with Jain dinner and keeps the allergy gate", async () => {
   const { send, cart } = await chat();
@@ -1261,7 +1261,7 @@ it("keeps repeated Roman searches in the saved city without reopening the allerg
     const r = await send(input, spoken);
     expect(r.last.type).toBe("message_completed");
     expect(r.last.text).toContain("biryani");
-    expect(r.last.text).toContain("Fees verify");
+    expect(r.last.text).toContain("delivery shamil");
     const choices = z
       .array(
         z.object({
@@ -1278,7 +1278,7 @@ it("keeps repeated Roman searches in the saved city without reopening the allerg
     ]);
   }
   expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
-  expect(await cart()).toEqual(before);
+  expect(await cart()).toEqual({ ...before, hard_budget_rupees: 400 });
 });
 it("does not guess whether oil was a recognition error in a Jain restriction", async () => {
   const { send } = await chat();
@@ -1315,7 +1315,7 @@ it("keeps a request ceiling distinct from an earlier session cap and a soft prof
     );
     expect(next.last.text).toContain("Requested ceiling ₹" + amount);
     expect(next.last.text).toContain("session limit ₹300");
-    expect(next.last.text).toContain("checkout");
+    expect(next.last.text).toMatch(/checkout/i);
   }
   expect((await cart()).items).toEqual([]);
 });
@@ -1336,3 +1336,45 @@ it("pauses ambiguous food sensitivities before resuming a grounded read", async 
   );
   expect((await cart()).items).toEqual([]);
 });
+
+it.each([
+  [
+    "I have a meeting in 40 minutes. Find vegetarian South Indian food, preferably crispy dosa, with a maximum total of ₹500 including delivery. Do not add anything to my cart.",
+    500,
+    40,
+  ],
+  [
+    "Mujhe kuch spicy khana hai, lekin peanuts bilkul nahi hone chahiye. Agar biryani milti hai toh dikhao, aur delivery mila ke total 400 rupees se zyada nahi hona chahiye. Jaldi deliver hone wala option chahiye.",
+    400,
+    0,
+  ],
+  [
+    "मुझे शाकाहारी खाना चाहिए जो तीस मिनट में पहुंच जाए और डिलीवरी सहित कुल खर्च चार सौ रुपये से अधिक न हो।",
+    400,
+    30,
+  ],
+] as const)(
+  "quotes delivered discovery without mutations %s",
+  async (text, cap, eta) => {
+    const { send, cart } = await chat();
+    const { last, data } = await send(text);
+    expect(last.type).toBe("message_completed");
+    const choices = z
+      .array(
+        z.object({
+          price: z.int(),
+          delivery_fee_rupees: z.int(),
+          delivered_total_rupees: z.int(),
+          eta_minutes: z.int(),
+        }),
+      )
+      .parse(data.choices);
+    if (eta) expect(choices.length).toBeGreaterThan(0);
+    for (const d of choices) {
+      expect(d.delivered_total_rupees).toEqual(d.price + d.delivery_fee_rupees);
+      expect(d.delivered_total_rupees).toBeLessThanOrEqual(cap);
+      if (eta) expect(d.eta_minutes).toBeLessThanOrEqual(eta);
+    }
+    expect(await cart()).toMatchObject({ items: [], hard_budget_rupees: cap });
+  },
+);

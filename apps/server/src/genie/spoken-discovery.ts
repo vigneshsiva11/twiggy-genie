@@ -120,6 +120,12 @@ export function spokenDiscovery(
       /\bjaldi deliver hone wal[ae] options?\b/g,
       "jaldi delivery options",
     );
+  input = input
+    .replace(
+      /डिलीवरी सहित (?:कुल )?(?:खर्च|बजट) (.+?) (?:से अधिक न हो|से ज्यादा नहीं)(?=[।. ]|$)/u,
+      "delivery ke saath budget $1",
+    )
+    .replace(/मिनट में (?:पहुंच|पहुँच) जाए/u, "मिनट के अंदर");
   const hindi = /[\u0900-\u097f]/u.test(input);
   const allergyRead =
     !/\b(?:sau|hundred|rupees?|rupaye)\b|सौ|रुपये|₹/u.test(input) &&
@@ -344,6 +350,7 @@ export function spokenDiscovery(
     ) &&
     (rest.includes(" " + proposal + " chahiye ") ||
       rest.includes(" " + proposal + " dikhao "));
+  const genericFood = !!diet && take(/ (?:खाना|food|khana) /);
   const query: string[] = [];
   for (const w of rest.trim().split(/ +/)) {
     if (dishes.has(w) || (grounded && proposal.split(" ").includes(w)))
@@ -361,7 +368,7 @@ export function spokenDiscovery(
       };
   }
   if (
-    !query.length ||
+    (!query.length && !genericFood) ||
     query.length > 2 ||
     (query.length === 2 &&
       !(grounded && query.join(" ") === proposal) &&
@@ -372,7 +379,7 @@ export function spokenDiscovery(
     action: missing ? "clarify" : "search",
     ...(missing ? { reviewDiscovery: "allergy" as const } : {}),
     language: "hi",
-    query: query.join(" "),
+    ...(query.length ? { query: query.join(" ") } : {}),
     ...(price ? { budget: Number(price[1]) } : {}),
     includesFees: Boolean(fees || uncertainFees),
     ...(missing ? { uncertainFields: ["allergen" as const] } : {}),

@@ -109,7 +109,8 @@ it.each(detailedCases)("%s controlled request", async (id, text, want) => {
       expect(args.maxPrice).toBe(
         Math.floor(want.budget / (want.quantity ?? 1)),
       );
-    if (want.includesFees) expect(last.text).toMatch(/unknown|pata nahi/i);
+    if (want.includesFees)
+      expect(last.text).toMatch(/Delivery included|delivery shamil/i);
     if (["E01", "E02"].includes(id)) {
       expect(args.q).toBe("dosa");
       expect(choices.length).toBeGreaterThan(0);
@@ -152,7 +153,7 @@ it.each(detailedCases)("%s controlled request", async (id, text, want) => {
   else if (intent.action === "clarify")
     expect(last.type).toBe("clarification_required");
   else if (intent.action === "cart")
-    expect(last.text).toMatch(/unknown|pata nahi/);
+    expect(last.text).toMatch(/Subtotal ₹\d+ \+ delivery ₹\d+/);
   if (
     !["set", "cart", "preview"].includes(intent.action) &&
     intent.operation !== "cheaper"
@@ -165,7 +166,16 @@ it("keeps an all-inclusive limit at the checkout boundary across messages", asyn
   await add(token).expect(200);
   await send("Under 500 including delivery.");
   const last = await send("Preview my order");
-  expect(last.data).toMatchObject({ code: "FEE_QUOTE_REQUIRED" });
+  expect(last.type).toBe("confirmation_required");
+  expect(last.data).toMatchObject({
+    preview: {
+      currency: "INR",
+      subtotal_rupees: 343,
+      delivery_fee_rupees: 0,
+      total_rupees: 343,
+      hard_budget_rupees: 500,
+    },
+  });
   expect((await call(token, "cart")).body.items).toHaveLength(1);
 });
 

@@ -530,7 +530,17 @@ function Workspace({
           // when the reply is already long so playback can finish in time.
           const options = line.choices
             ?.slice(0, (line.reply?.length ?? 0) > 160 ? 1 : 3)
-            .map((d) => d.name + " for " + d.price + " rupees")
+            .map(
+              (d) =>
+                d.name +
+                (d.delivered_total_rupees != null
+                  ? " delivered for " +
+                    d.delivered_total_rupees +
+                    " rupees for " +
+                    (d.quoted_quantity ?? 1) +
+                    " portions"
+                  : " at " + d.price + " rupees per item"),
+            )
             .join(". ");
           voice.speak(
             event.type === "confirmation_required"
@@ -607,6 +617,13 @@ function Workspace({
               <span className="venue">{d.restaurant_name}</span>
             )}
             {d.id} · ₹{d.price}
+            {d.delivered_total_rupees != null && (
+              <span>
+                {" "}
+                · ₹{d.delivered_total_rupees} delivered for{" "}
+                {d.quoted_quantity ?? 1} (₹{d.delivery_fee_rupees} delivery)
+              </span>
+            )}
             {d.city && " · " + d.city}
             {d.eta_minutes !== undefined && " · Est. " + d.eta_minutes + " min"}
           </small>
@@ -675,7 +692,22 @@ function Workspace({
             </div>
           ))}
           <div className="row">
-            <strong>Total</strong>
+            <span>Items ₹{cart.subtotal_rupees ?? cart.total_rupees}</span>
+            <span>
+              {cart.delivery_fee_rupees == null
+                ? "Delivery unavailable"
+                : "Delivery ₹" + cart.delivery_fee_rupees}
+            </span>
+          </div>
+          {cart.quote_status === "outside_city" && (
+            <small role="alert">
+              Choose a restaurant in your saved address city.
+            </small>
+          )}
+          <div className="row">
+            <strong>
+              {cart.payable_rupees == null ? "Unconfirmed amount" : "Total"}
+            </strong>
             <b>₹{cart.total_rupees}</b>
           </div>
           {[...cart.violations, ...cart.warnings].map((v, i) => (
@@ -685,7 +717,11 @@ function Workspace({
           ))}
           <button
             className="primary"
-            disabled={blocked || !!cart.violations.length}
+            disabled={
+              blocked ||
+              !!cart.violations.length ||
+              cart.quote_status === "outside_city"
+            }
             onClick={() =>
               address ? send("Preview order") : (go("Profile"), open(false))
             }
@@ -698,6 +734,38 @@ function Workspace({
         Usual budget ₹{profile.default_budget_rupees}
         {state.budget ? " · Limit ₹" + state.budget : ""} · {profile.diet}
       </small>
+      <details>
+        <summary>Change hard limit</summary>
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const instruction = String(
+              new FormData(e.currentTarget).get("instruction"),
+            ).trim();
+            const current = cart.hard_budget_rupees ?? state.budget ?? null;
+            const match = /^SET LIMIT ([1-9]\d{0,5})$/.exec(instruction);
+            if (!match && instruction !== "CLEAR LIMIT")
+              return tell("Type SET LIMIT and an amount, or CLEAR LIMIT.");
+            void save("session/budget", "PATCH", {
+              previous: current,
+              next: match ? Number(match[1]) : null,
+              instruction,
+            });
+            e.currentTarget.reset();
+          }}
+        >
+          <small>
+            This changes the hard limit for this session and invalidates
+            existing previews. Your usual budget and allergies stay in place.
+          </small>
+          <label>
+            Type SET LIMIT 400 with your amount, or CLEAR LIMIT
+            <input name="instruction" required autoComplete="off" />
+          </label>
+          <button disabled={blocked}>Update session limit</button>
+        </form>
+      </details>
       {state.orderId && (
         <div className="paper stack">
           <b>Latest order</b>
@@ -942,9 +1010,27 @@ function Workspace({
                       <h3>
                         <ShieldCheck /> Review order · ₹{pending.total}
                       </h3>
+                      <strong>
+                        {cart.restaurant_name} · {cart.eta_minutes} min
+                      </strong>
+                      <div>
+                        Subtotal ₹{cart.subtotal_rupees} + delivery ₹
+                        {cart.delivery_fee_rupees} = ₹{pending.total}
+                      </div>
+                      <small>
+                        Usual budget ₹{profile.default_budget_rupees} · Hard
+                        limit{" "}
+                        {cart.hard_budget_rupees
+                          ? "₹" + cart.hard_budget_rupees
+                          : "none"}
+                      </small>
+                      {cart.warnings.map((w) => (
+                        <small key={w.message}>{w.message}</small>
+                      ))}
                       {cart.items.map((d) => (
                         <div key={d.id}>
-                          {d.quantity} × {d.name} · ₹{d.quantity * d.price}
+                          {d.quantity} × {d.name} at ₹{d.price} · ₹
+                          {d.quantity * d.price}
                         </div>
                       ))}
                       <p>
@@ -954,7 +1040,9 @@ function Workspace({
                         Simulated order · Expires{" "}
                         {new Date(pending.expiresAt).toLocaleTimeString()}
                       </small>
-                      {pending.total !== cart.total_rupees ||
+                      {pending.cartVersion !== cart.version ||
+                      pending.addressId !== address?.id ||
+                      pending.total !== cart.payable_rupees ||
                       !address ||
                       Date.parse(pending.expiresAt) <= Date.now() ? (
                         <p>Request a fresh preview.</p>

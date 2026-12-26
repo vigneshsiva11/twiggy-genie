@@ -2,10 +2,16 @@ import { Router } from "express";
 import { z } from "zod";
 import { search } from "../../../../packages/commerce/src/restaurants/index.js";
 import { cart } from "../../../../packages/commerce/src/carts/index.js";
-import { tighten } from "../../../../packages/commerce/src/context.js";
+import {
+  tighten,
+  reviseBudget,
+} from "../../../../packages/commerce/src/context.js";
 import { config } from "../config/index.js";
 const hours = config.ENFORCE_OPEN_HOURS;
 export const commerce = Router();
+commerce.patch("/session/budget", async (req, res) => {
+  res.json(await reviseBudget(res.locals.actor, req.body));
+});
 commerce.patch("/session/restrictions", async (req, res) => {
   res.json(await tighten(res.locals.actor, req.body));
 });

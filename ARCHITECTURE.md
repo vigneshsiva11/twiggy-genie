@@ -107,3 +107,9 @@ Voice uses the same authenticated message stream, conversation, server policy, t
 ### Conversation viewport
 
 In `apps/web/src/main.tsx`, the conversation history owns scrolling. The shell follows the visual viewport and the composer is a sibling of history. A passive scroll listener records whether the reader is within 48 CSS pixels of the end. ResizeObserver watches both history and its content so tools, streamed replies and changes in keyboard height respect that choice. Jump to latest restores following. The cart has its own overflow region. The previous unconditional scrollIntoView moved readers on every update, and the short-screen rules handed scrolling to the document when voice expanded.
+
+## Delivery pricing and trusted approval
+
+Start with `packages/policy/src/pricing.ts`. The server prices integer rupee line items and adds a single simulated distance fee per basket. `packages/commerce/src/pricing.ts` checks the saved address city and uses the ETA distance. See README for the tariff. Search prices each candidate independently. An absent quote cannot establish delivered affordability. The cart exposes a nullable payable amount and a separate subtotal.
+
+In `packages/commerce/src/orders/checkout.ts`, preview and placement re-read the locked basket and pricing inputs. A changed fingerprint invalidates consent even at the same total. Orders already store both subtotal and total, so tracking derives the historical delivery fee by subtraction without a migration. Changing a session ceiling in `packages/commerce/src/context.ts` checks the previous value under the owner lock and expires existing approvals. This action is available only through the authenticated settings endpoint. Ordinary chat and tools can never raise a session limit.

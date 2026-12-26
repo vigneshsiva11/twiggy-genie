@@ -407,3 +407,153 @@ it("Genie tool subset excludes final placement", async () => {
   expect(GENIE_TOOL_NAMES).not.toContain("place_order");
   expect(GENIE_TOOL_NAMES).toContain("preview_order");
 });
+
+it("quotes distance once, binds address and persists the approved payable amount", async () => {
+  const token = await fresh({ budget: 350 });
+  const { invoke } = await connect(token);
+  const [a] = (await call(token, "addresses")).body;
+  await add(token).expect(200);
+  const old = await invoke("preview_order");
+  await call(token, "addresses/" + a.id, "patch", {
+    latitude: 13.3,
+    longitude: 77.59,
+  }).expect(200);
+  await invoke(
+    "place_order",
+    { confirmationId: old.confirmationId, idempotencyKey: randomUUID() },
+    "CONFIRMATION_STALE",
+  );
+  const amounts = {
+    currency: "INR",
+    subtotal_rupees: 343,
+    delivery_fee_rupees: 50,
+    total_rupees: 393,
+  };
+  expect(await invoke("view_cart")).toMatchObject({
+    ...amounts,
+    payable_rupees: 393,
+  });
+  const preview = await invoke("preview_order");
+  expect(preview).toMatchObject({
+    ...amounts,
+    requiredApprovals: ["CONFIRM 393", "ACK BUDGET 393"],
+  });
+  const path = "confirmations/" + preview.confirmationId;
+  const placement = {
+    confirmationId: preview.confirmationId,
+    idempotencyKey: randomUUID(),
+  };
+  for (let step = 0; step < 2; step++) {
+    await invoke("place_order", placement, "APPROVAL_REQUIRED");
+    const { challenge, instruction } = (
+      await call(token, path + "/challenge", "post", {}).expect(200)
+    ).body;
+    await call(token, path + "/approve", "post", {
+      challenge,
+      phrase: instruction,
+    }).expect(200);
+  }
+  const receipt = await invoke("place_order", placement);
+  expect(await invoke("place_order", placement)).toEqual(receipt);
+  expect(
+    await invoke("track_order", { orderId: receipt.orderId }),
+  ).toMatchObject(amounts);
+  expect(
+    await invoke("cancel_order", { orderId: receipt.orderId }),
+  ).toMatchObject({ ...amounts, status: "CANCELLED" });
+});
+it("restricts revisions to exact authenticated instructions and invalidates previews", async () => {
+  const token = await fresh(),
+    { invoke } = await connect(token);
+  const revise = (body: object) => call(token, "session/budget", "patch", body);
+  await revise({
+    previous: null,
+    next: 350,
+    instruction: "SET LIMIT 350",
+  }).expect(200);
+  await add(token).expect(200);
+  const preview = await invoke("preview_order");
+  await revise({ previous: 350, next: 500, instruction: "yes" }).expect(422);
+  await revise({
+    previous: 350,
+    next: 500,
+    instruction: "SET LIMIT 500",
+    userId: randomUUID(),
+  }).expect(400);
+  await revise({
+    previous: 350,
+    next: 500,
+    instruction: "SET LIMIT 500",
+  }).expect(200);
+  await invoke(
+    "place_order",
+    { confirmationId: preview.confirmationId, idempotencyKey: randomUUID() },
+    "CONFIRMATION_EXPIRED",
+  );
+  await revise({
+    previous: 350,
+    next: null,
+    instruction: "CLEAR LIMIT",
+  }).expect(409);
+  await revise({
+    previous: 500,
+    next: null,
+    instruction: "CLEAR LIMIT",
+  }).expect(200);
+  expect(await invoke("view_cart")).toMatchObject({ hard_budget_rupees: null });
+});
+it("blocks delivery outside the saved city and hard limits exceeded only by delivery", async () => {
+  const token = await fresh(),
+    { invoke } = await connect(token);
+  const [a] = (await call(token, "addresses")).body;
+  await call(token, "addresses/" + a.id, "patch", {
+    latitude: 13.3,
+    longitude: 77.59,
+  }).expect(200);
+  const quoted = await invoke("get_menu", {
+    restaurantId: "R001",
+    deliveryOnly: true,
+    portions: 2,
+    limit: 50,
+  });
+  expect(quoted.items).toContainEqual(
+    expect.objectContaining({
+      id: "D0001",
+      quoted_quantity: 2,
+      delivery_fee_rupees: 50,
+      delivered_total_rupees: 736,
+    }),
+  );
+  await call(token, "session/restrictions", "patch", { budget: 380 }).expect(
+    200,
+  );
+  await invoke(
+    "add_to_cart",
+    { dishId: "D0001", quantity: 1 },
+    "HARD_BUDGET_EXCEEDED",
+  );
+  const menu = await invoke("get_menu", {
+    restaurantId: "R001",
+    deliveryOnly: true,
+    limit: 50,
+  });
+  expect((menu.items as { id: string }[]).some((d) => d.id === "D0001")).toBe(
+    false,
+  );
+  await call(token, "session/budget", "patch", {
+    previous: 380,
+    next: 400,
+    instruction: "SET LIMIT 400",
+  }).expect(200);
+  await add(token).expect(200);
+  await call(token, "addresses/" + a.id, "patch", {
+    city: "Delhi",
+    latitude: 28,
+    longitude: 77,
+  }).expect(200);
+  expect(await invoke("view_cart")).toMatchObject({
+    quote_status: "outside_city",
+    payable_rupees: null,
+  });
+  await invoke("preview_order", {}, "DELIVERY_UNAVAILABLE");
+});

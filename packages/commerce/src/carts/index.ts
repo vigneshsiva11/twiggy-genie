@@ -1,7 +1,9 @@
+import { deliveryQuote } from "../pricing.js";
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../../../database/src/client.js";
 import {
+  addresses,
   carts,
   items,
   dishes,
@@ -81,6 +83,10 @@ export async function cart(
       (
         await tx
           .select({
+            name: restaurants.name,
+            lat: restaurants.lat,
+            lng: restaurants.lng,
+            city: restaurants.city,
             is_open: restaurants.is_open,
             open_hours: restaurants.open_hours,
           })
@@ -158,11 +164,29 @@ export async function cart(
         })
         .where(eq(carts.id, current.id));
     }
+    const venue = rows.length
+      ? await restaurant(rows[0].restaurant_id)
+      : undefined;
+    const [address] = await tx
+      .select()
+      .from(addresses)
+      .where(
+        and(eq(addresses.user_id, a.user_id), eq(addresses.is_default, true)),
+      )
+      .for("share");
+    const quote = venue
+      ? deliveryQuote(
+          venue,
+          address,
+          Math.max(...rows.map((d) => d.prep_minutes)),
+        )
+      : null;
     const result = evaluateCart(
       p,
       rows,
-      rows.length ? await restaurant(rows[0].restaurant_id) : undefined,
+      venue,
       hours,
+      quote?.delivery_fee_rupees,
     );
     if (
       !result.allowed &&
@@ -175,6 +199,21 @@ export async function cart(
       restaurant_id: rows[0]?.restaurant_id ?? null,
       items: rows,
       ...result,
+      restaurant_name: venue?.name,
+      hard_budget_rupees: Number.isFinite(p.hard) ? p.hard : null,
+      profile_budget_rupees: p.preferred,
+      eta_minutes: quote?.eta_minutes,
+      quote_status: !venue
+        ? "empty"
+        : !address
+          ? "address_required"
+          : !quote
+            ? "outside_city"
+            : !result.allowed
+              ? "blocked"
+              : "quoted",
+      payable_rupees: quote && result.allowed ? result.total_rupees : null,
+      delivery_fee_rupees: quote?.delivery_fee_rupees ?? null,
     };
     if (c.action !== "read") {
       const focus =

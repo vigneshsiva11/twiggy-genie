@@ -57,6 +57,7 @@ const filters = {
     )
     .max(20)
     .optional(),
+  portions: z.int().min(1).max(99).optional(),
   maxPrice: budget.optional(),
   minRating: z.number().min(0).max(5).optional(),
   maxEta: budget.optional(),
@@ -101,11 +102,20 @@ async function preview(
   }
   const summary = [
     "Review order for ₹" + order.total_rupees + " from " + order.restaurantId,
+    order.restaurant_name +
+      " · " +
+      order.eta_minutes +
+      " min · subtotal ₹" +
+      order.subtotal_rupees +
+      " + delivery ₹" +
+      order.delivery_fee_rupees,
     ...order.items.map(
       (item) =>
         item.quantity +
         " × " +
         item.dish_name_snapshot +
+        " at ₹" +
+        item.unit_price_snapshot +
         " (₹" +
         item.line_total_rupees +
         ")",
@@ -155,14 +165,27 @@ async function preview(
   };
 }
 
+const pricing = {
+  currency: z.literal("INR"),
+  subtotal_rupees: z.int(),
+  delivery_fee_rupees: z.int(),
+  total_rupees: z.int(),
+};
 const dishResult = z.looseObject({
   id: did,
   name: z.string(),
   price: z.int(),
+  quoted_quantity: z.int().optional(),
+  delivered_total_rupees: z.int().nullable().optional(),
+  delivery_fee_rupees: z.int().nullable().optional(),
   restaurant_id: rid,
   eta_minutes: z.number().optional(),
 });
 const cartResult = z.looseObject({
+  ...pricing,
+  delivery_fee_rupees: z.int().nullable(),
+  payable_rupees: z.int().nullable(),
+  quote_status: z.string(),
   version: z.int(),
   items: z.array(dishResult.extend({ quantity: z.int() })),
   total_rupees: z.int(),
@@ -181,6 +204,7 @@ const receiptResult = z.looseObject({
   status: z.string(),
 });
 const orderResult = receiptResult.extend({
+  ...pricing,
   restaurantId: rid,
   total_rupees: z.int(),
   items: lines,
@@ -204,6 +228,9 @@ const outputs = {
   add_to_cart: cartResult,
   view_cart: cartResult,
   preview_order: z.looseObject({
+    ...pricing,
+    eta_minutes: z.int(),
+    restaurant_name: z.string(),
     confirmationId: z.string(),
     expiresAt: z.string(),
     total_rupees: z.int(),

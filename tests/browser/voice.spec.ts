@@ -191,7 +191,10 @@ test("review, correct and replay a lost voice turn without adding twice", async 
   await button("Send & listen").click();
   await button("Retry same message").click();
   await expect(
-    page.getByText("Cart total ₹343", { exact: true }),
+    page.getByText(
+      "Subtotal ₹343. Delivery quote unavailable. Check your saved address and restaurant city.",
+      { exact: true },
+    ),
   ).toBeVisible();
   expect(sent).toHaveLength(2);
   expect(sent[0]).toBe(sent[1]);
@@ -204,9 +207,12 @@ test("review, correct and replay a lost voice turn without adding twice", async 
   await expect(page.locator("body")).not.toHaveAttribute("data-spoken", /.+/);
   await input.fill("View cart");
   await button("Send message").click();
-  await expect(page.getByText("Cart total ₹343", { exact: true })).toHaveCount(
-    2,
-  );
+  await expect(
+    page.getByText(
+      "Subtotal ₹343. Delivery quote unavailable. Check your saved address and restaurant city.",
+      { exact: true },
+    ),
+  ).toHaveCount(2);
   expect(JSON.parse(sent[2]).source).toBe("typed");
 });
 

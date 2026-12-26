@@ -126,6 +126,9 @@ export const stateSchema = z.object({
         price: z.number(),
         city: city.optional(),
         eta_minutes: z.number().optional(),
+        delivery_fee_rupees: z.int().nullable().optional(),
+        quoted_quantity: z.int().optional(),
+        delivered_total_rupees: z.int().nullable().optional(),
       }),
     )
     .max(150),
@@ -137,6 +140,8 @@ export const stateSchema = z.object({
     .object({
       confirmationId: z.uuid(),
       total: z.number(),
+      cartVersion: z.int().optional(),
+      addressId: z.uuid().optional(),
       expiresAt: z.string(),
       step: z.int(),
       steps: z.array(z.string()),
@@ -161,6 +166,7 @@ export const eventSchema = z.strictObject({
 });
 export type Event = z.infer<typeof eventSchema>;
 export type Context = {
+  addressRequired?: boolean;
   text: string;
   state: State;
   intent: Intent;

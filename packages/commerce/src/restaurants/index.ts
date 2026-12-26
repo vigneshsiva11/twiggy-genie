@@ -1,3 +1,5 @@
+import { deliveryQuote } from "../pricing.js";
+import { priceOrder } from "../../../policy/src/pricing.js";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../../database/src/client.js";
 import {
@@ -41,6 +43,7 @@ export async function search(
             eq(addresses.is_default, true),
           ),
         );
+
       const rows = await tx
         .select({
           restaurant: {
@@ -77,6 +80,10 @@ export async function search(
         );
       type Match = (typeof rows)[number]["dish"] & {
         eta_minutes: number;
+        quoted_quantity: number;
+        delivery_fee_rupees: number | null;
+        delivered_total_rupees: number | null;
+        currency: string;
         relevance: number;
       };
       const groups = new Map<
@@ -140,11 +147,35 @@ export async function search(
           dish.prep_minutes,
         );
         if (f.maxEta && eta_minutes > f.maxEta) continue;
+        const quote = deliveryQuote(restaurant, address, dish.prep_minutes);
+        if (f.deliveryOnly && !quote) continue;
+        const delivered = quote
+          ? priceOrder(
+              [{ price: dish.price, quantity: f.portions ?? 1 }],
+              quote.delivery_fee_rupees,
+            ).total_rupees
+          : null;
+        if (
+          delivered !== null &&
+          (delivered > p.hard ||
+            (f.deliveryOnly &&
+              !f.portions &&
+              delivered > (f.maxPrice ?? Infinity)))
+        )
+          continue;
         const group = groups.get(restaurant.id) ?? {
           restaurant,
           matches: [] as Match[],
         };
-        group.matches.push({ ...dish, eta_minutes, relevance });
+        group.matches.push({
+          ...dish,
+          eta_minutes,
+          relevance,
+          currency: "INR",
+          quoted_quantity: f.portions ?? 1,
+          delivery_fee_rupees: quote?.delivery_fee_rupees ?? null,
+          delivered_total_rupees: delivered,
+        });
         groups.set(restaurant.id, group);
       }
       const ranked = [...groups.values()]
@@ -157,7 +188,13 @@ export async function search(
             dishes: matches,
           };
         })
-        .sort((a, b) => b.relevance - a.relevance || compare(a, b));
+        .sort(
+          (a, b) =>
+            Number(b.city === address?.city) -
+              Number(a.city === address?.city) ||
+            b.relevance - a.relevance ||
+            compare(a, b),
+        );
       const page = <T>(items: T[]) => ({
         page: f.page,
         total: items.length,
@@ -178,7 +215,10 @@ export async function search(
           throw new Failure(404, "RESTAURANT_NOT_FOUND", "No eligible dishes.");
         return summaries[0];
       }
-      return page(summaries);
+      return {
+        ...page(summaries),
+        ...(!address ? { quote_status: "address_required" } : {}),
+      };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

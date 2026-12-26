@@ -66,41 +66,50 @@ it("compares reviewed multilingual discovery with independent Bengaluru catalog 
           ? "soy"
           : null;
     const jain = [11, 22, 27, 32, 35, 47, 60].includes(id);
+    const fees = new Map();
     const expected = rows.filter((d) => {
       const rad = Math.PI / 180,
         x = d.lat * rad,
         y = 12.9716 * rad;
-      const minutes =
-        d.prep_minutes +
-        Math.ceil(
-          31855 *
-            Math.asin(
-              Math.sqrt(
-                Math.sin((x - y) / 2) ** 2 +
-                  Math.cos(x) *
-                    Math.cos(y) *
-                    Math.sin(((d.lng - 77.5946) * rad) / 2) ** 2,
-              ),
-            ),
-        );
+      const angle = Math.asin(
+        Math.sqrt(
+          Math.sin((x - y) / 2) ** 2 +
+            Math.cos(x) *
+              Math.cos(y) *
+              Math.sin(((d.lng - 77.5946) * rad) / 2) ** 2,
+        ),
+      );
+      const minutes = d.prep_minutes + Math.ceil(31855 * angle);
+      const fee = Math.min(
+        50,
+        5 * Math.ceil(Math.max(0, Math.round(12742000 * angle) - 10000) / 1000),
+      );
+      fees.set(d.id, fee);
       return (
         d.name.toLowerCase().includes(q) &&
         (!t || minutes <= t) &&
-        (!b || d.price <= b) &&
+        (!b || d.price + fee <= b) &&
         (!jain || d.jain_friendly) &&
         (!allergy || !d.allergens.includes(allergy)) &&
         (id !== 1 || d.cuisine === "South Indian") &&
         (id !== 28 || d.spice_level >= 3)
       );
     });
-    const relevant = choices.every((c) => expected.some((d) => d.id === c.id));
+    const relevant = choices.every((c) =>
+      expected.some(
+        (d) =>
+          d.id === c.id &&
+          c.delivery_fee_rupees === fees.get(d.id) &&
+          c.delivered_total_rupees === d.price + fees.get(d.id),
+      ),
+    );
     const ok =
       (id === 28 || parsed.diet === (jain ? "jain" : "veg")) &&
       (expected.length || /no |nahi/i.test(final.text)) &&
       (id !== 1 || f?.cuisine === "south indian") &&
       (id !== 28 || f?.minSpice === 3) &&
       (![28, 42].includes(id) || parsed.preferFast) &&
-      (id === 16 || /unknown|pata nahi/i.test(final.text)) &&
+      (id === 16 || /Delivery included|delivery shamil/i.test(final.text)) &&
       final.type === "message_completed" &&
       calls.length === 1 &&
       calls[0].name === "search_restaurants" &&

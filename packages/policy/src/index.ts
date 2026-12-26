@@ -1,3 +1,4 @@
+import { priceOrder } from "./pricing.js";
 import { z } from "zod";
 import { allergen, diet } from "../../contracts/src/index.js";
 type Diet = z.infer<typeof diet>;
@@ -132,8 +133,10 @@ export function evaluateCart(
   rows: (Dish & { price: number; quantity: number; id: string })[],
   restaurant?: { is_open: boolean; open_hours: string },
   hours = false,
+  fee = 0,
 ) {
-  const total = rows.reduce((n, r) => n + r.quantity * r.price, 0);
+  const pricing = priceOrder(rows, fee);
+  const total = pricing.total_rupees;
   const budget = evaluateBudget(p, total);
   const violations = [
     ...(restaurant ? evaluateRestaurant(restaurant, hours).violations : []),
@@ -144,7 +147,7 @@ export function evaluateCart(
   ];
   return {
     ...result(violations),
-    total_rupees: total,
+    ...pricing,
     warnings: budget.warnings,
     requiresAcknowledgment: !!budget.warnings.length,
   };

@@ -263,13 +263,32 @@ async function respond(
         if (event.type !== "confirmation_required") return emit(event);
         // The MCP terminal fallback instructions are irrelevant to this trusted chat.
         const preview = event.data as Record<string, unknown>;
-        const { items, delivery, restaurantId, total_rupees, warnings } =
-          preview;
+        const {
+          items,
+          delivery,
+          restaurantId,
+          total_rupees,
+          warnings,
+          restaurant_name,
+          eta_minutes,
+          subtotal_rupees,
+          delivery_fee_rupees,
+          currency,
+          profile_budget_rupees,
+          hard_budget_rupees,
+        } = preview;
         emit(
           prompt(state, {
             items,
             delivery,
             restaurantId,
+            restaurant_name,
+            eta_minutes,
+            subtotal_rupees,
+            delivery_fee_rupees,
+            currency,
+            profile_budget_rupees,
+            hard_budget_rupees,
             total_rupees,
             warnings,
           }),

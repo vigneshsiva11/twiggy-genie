@@ -1,8 +1,7 @@
 import { latitude, longitude } from "../../../contracts/src/index.js";
-export function eta(
+export function distanceKm(
   r: { lat: number; lng: number },
   a: { latitude: number; longitude: number },
-  prep: number,
 ) {
   const rad = Math.PI / 180,
     x = latitude.parse(r.lat) * rad,
@@ -15,8 +14,12 @@ export function eta(
         ((longitude.parse(r.lng) - longitude.parse(a.longitude)) * rad) / 2,
       ) **
         2;
-  return (
-    prep +
-    Math.ceil((2 * 6371 * Math.asin(Math.sqrt(Math.min(1, h))) * 60) / 24)
-  );
+  return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+export function eta(
+  r: { lat: number; lng: number },
+  a: { latitude: number; longitude: number },
+  prep: number,
+) {
+  return prep + Math.ceil((distanceKm(r, a) * 60) / 24);
 }

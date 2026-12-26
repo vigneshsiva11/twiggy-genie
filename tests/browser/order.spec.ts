@@ -65,6 +65,9 @@ for (const mobile of [false, true])
         .first(),
     ).toBeVisible();
     await button("Preview order").click();
+    await expect(
+      page.getByText("Subtotal ₹343 + delivery ₹0 = ₹343"),
+    ).toBeVisible();
     const approval = page.getByLabel(/Type exactly/);
     await approval.fill("Yes, confirm");
     await button("Submit approval").click();
@@ -127,7 +130,10 @@ test("lost SSE after commit replays one addition and local commands survive mode
   await button("Send message").click();
   await button("Retry same message").click();
   await expect(
-    page.getByText("Cart total ₹343", { exact: true }),
+    page.getByText(
+      "Subtotal ₹343. Delivery quote unavailable. Check your saved address and restaurant city.",
+      { exact: true },
+    ),
   ).toBeVisible();
   await expect(
     page.locator("aside b").getByText("₹343", { exact: true }),
@@ -153,9 +159,12 @@ test("lost SSE after commit replays one addition and local commands survive mode
   ).toBeVisible();
   await input.fill("View cart");
   await button("Send message").click();
-  await expect(page.getByText("Cart total ₹343", { exact: true })).toHaveCount(
-    2,
-  );
+  await expect(
+    page.getByText(
+      "Subtotal ₹343. Delivery quote unavailable. Check your saved address and restaurant city.",
+      { exact: true },
+    ),
+  ).toHaveCount(2);
   await page.getByRole("button", { name: /Remove Dosa/ }).click();
   await expect(page.getByText("Your cart is empty")).toBeVisible();
 });

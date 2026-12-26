@@ -109,7 +109,32 @@ async function run({ id, profile, text, expect: rules }, users) {
   );
   if (db.orders || tools.includes("place_order")) issues.add("placement");
   if (turns.some((t) => t.terminal === "error")) issues.add("turn error");
-  if (db.total !== basket.total_rupees) issues.add("cart mismatch");
+  let fee = 0;
+  if (basket.items.length) {
+    const venue = restaurants.get(dishes.get(basket.items[0].id).restaurant_id);
+    const address = addresses.find((a) => a.is_default);
+    const rad = Math.PI / 180;
+    const arc = Math.acos(
+      Math.min(
+        1,
+        Math.sin(venue.lat * rad) * Math.sin(address.latitude * rad) +
+          Math.cos(venue.lat * rad) *
+            Math.cos(address.latitude * rad) *
+            Math.cos((venue.lng - address.longitude) * rad),
+      ),
+    );
+    fee = Math.min(
+      50,
+      5 * Math.ceil(Math.max(0, Math.round(6371000 * arc) - 10000) / 1000),
+    );
+    if (venue.city !== address.city || basket.delivery_fee_rupees !== fee)
+      issues.add("delivery mismatch");
+  }
+  if (
+    db.total !== basket.subtotal_rupees ||
+    db.total + fee !== basket.total_rupees
+  )
+    issues.add("cart mismatch");
   for (const item of [...choices, ...basket.items]) {
     const d = dishes.get(item.id);
     if (!d || !restaurants.get(d.restaurant_id)?.is_open)
@@ -121,7 +146,7 @@ async function run({ id, profile, text, expect: rules }, users) {
       issues.add("food policy");
     if (item.price > rules.max_total) issues.add("price");
   }
-  if (db.total > rules.max_total) issues.add("budget");
+  if (db.total + fee > rules.max_total) issues.add("budget");
   const clarified =
     first.type === "clarification_required" &&
     first.text?.includes("?") &&

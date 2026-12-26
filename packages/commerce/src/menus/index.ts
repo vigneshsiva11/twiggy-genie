@@ -16,6 +16,7 @@ export const filters = z.strictObject({
     .transform((s) => s.split(","))
     .pipe(allergen.array())
     .optional(),
+  portions: positive.pipe(z.int().max(99)).optional(),
   maxPrice: positive.optional(),
   minRating: number.pipe(z.number().min(0).max(5)).optional(),
   maxEta: positive.optional(),

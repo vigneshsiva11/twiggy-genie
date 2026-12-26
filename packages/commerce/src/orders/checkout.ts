@@ -1,3 +1,4 @@
+import { deliveryQuote } from "../pricing.js";
 import { createHash } from "node:crypto";
 import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -77,12 +78,6 @@ async function readCheckout(
     )
     .for("share");
   // Both preview and placement re-read the authenticated session here.
-  // The catalog has dish prices but no authoritative fee schedule.
-  if (session?.require_fee_quote)
-    conflict(
-      "FEE_QUOTE_REQUIRED",
-      "Delivery and mandatory charges are unknown. Checkout is blocked for this all-inclusive limit.",
-    );
   const effective = evaluateSessionRestrictions(profile, session ?? {}, {
     hard_budget_rupees: limit,
   });
@@ -90,6 +85,9 @@ async function readCheckout(
     .select({
       id: restaurants.id,
       name: restaurants.name,
+      city: restaurants.city,
+      lat: restaurants.lat,
+      lng: restaurants.lng,
       is_open: restaurants.is_open,
       open_hours: restaurants.open_hours,
     })
@@ -106,7 +104,31 @@ async function readCheckout(
   if (!rows.length) conflict("CART_EMPTY", "Add a dish before checkout.");
   if (rows.some((row) => row.restaurant_id !== restaurantId))
     conflict("RESTAURANT_CART_CONFLICT", "Review the cart restaurant.");
-  const decision = evaluateCart(effective, rows, restaurant, hours);
+  const quote = deliveryQuote(
+    restaurant,
+    address,
+    Math.max(...rows.map((d) => d.prep_minutes)),
+  );
+  if (!quote)
+    conflict(
+      "DELIVERY_UNAVAILABLE",
+      "Choose a restaurant in your saved address city.",
+    );
+  const decision = evaluateCart(
+    effective,
+    rows,
+    restaurant,
+    hours,
+    quote.delivery_fee_rupees,
+  );
+  const pricing = {
+    ...quote,
+    currency: decision.currency,
+    subtotal_rupees: decision.subtotal_rupees,
+    total_rupees: decision.total_rupees,
+    hard_budget_rupees: Number.isFinite(effective.hard) ? effective.hard : null,
+    profile_budget_rupees: effective.preferred,
+  };
   const violation = decision.violations[0];
   if (violation)
     throw new Failure(
@@ -126,6 +148,7 @@ async function readCheckout(
   // Stable item ordering plus the full saved records detect edits even if totals match.
   const fingerprint = hash({
     actor,
+    pricing,
     cart,
     address,
     profile,
@@ -137,6 +160,7 @@ async function readCheckout(
   });
   return {
     cart,
+    pricing,
     address,
     restaurant,
     rows,
@@ -202,9 +226,15 @@ function summary(
     expiresAt: confirmation.expires_at.toISOString(),
     cartVersion: state.cart.version,
     restaurantId: state.restaurant.id,
-    delivery: { label: state.address.label, city: state.address.city },
+    delivery: {
+      id: state.address.id,
+      address_line: state.address.address_line,
+      label: state.address.label,
+      city: state.address.city,
+    },
     items: state.rows.map(snapshot),
-    total_rupees: state.total,
+    ...state.pricing,
+    restaurant_name: state.restaurant.name,
     warnings: state.warnings,
     requiredApprovals: state.requiredApprovals,
   };
@@ -217,7 +247,10 @@ async function verifyConfirmation(
   hours: boolean,
 ) {
   const [record] = await tx
-    .select()
+    .select({
+      ...getTableColumns(confirmations),
+      expired: sql<boolean>`${confirmations.expires_at} <= clock_timestamp()`,
+    })
     .from(confirmations)
     .where(
       and(
@@ -230,7 +263,7 @@ async function verifyConfirmation(
   if (!record) throw new Failure(403, "FORBIDDEN", "Confirmation unavailable.");
   if (record.consumed_at)
     conflict("CONFIRMATION_CONSUMED", "This confirmation was already used.");
-  if (record.expires_at.getTime() <= Date.now())
+  if (record.expired)
     conflict("CONFIRMATION_EXPIRED", "Preview the order again.");
   const state = await readCheckout(
     tx,
@@ -315,7 +348,7 @@ async function createOrder(
       user_id: userId,
       restaurant_id: state.restaurant.id,
       delivery_address_snapshot: state.address,
-      subtotal_rupees: state.total,
+      subtotal_rupees: state.pricing.subtotal_rupees,
       total_rupees: state.total,
       status: "PLACED",
       // Start the simulation after any wait for the owner lock.
