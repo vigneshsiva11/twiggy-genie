@@ -1113,3 +1113,15 @@ nav button[aria-current] {
     gap: 0;
   }
 }
+
+.voice-session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex-basis: 100%;
+}
+.voice-session strong {
+  flex: 1 1 110px;
+  font-size: .875rem;
+}

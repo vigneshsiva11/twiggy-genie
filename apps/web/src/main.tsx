@@ -314,7 +314,13 @@ function Workspace({
     [notice, tell] = useState(""),
     [input, type] = useState(draft),
     [tools, trace] = useState<string[]>([]);
-  const voice = useVoice(tab === "Chat" && !panel, type);
+  const voice = useVoice(
+    tab === "Chat" && !panel,
+    type,
+    busy || !!retry,
+    !!input.trim(),
+    (text) => send(text, undefined, undefined, "voice"),
+  );
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -472,7 +478,7 @@ function Workspace({
     void run(async () => {
       open(false);
       go("Chat");
-      voice.clear();
+      const playbackEpoch = voice.clear();
       type("");
       trace([]);
       const turn: Turn = replay ?? {
@@ -528,6 +534,7 @@ function Workspace({
             event.type === "confirmation_required"
               ? "Review the order on screen. Type the approval to continue."
               : [line.reply, options].filter(Boolean).join(". "),
+            playbackEpoch,
           );
         }
         persist({
@@ -537,6 +544,7 @@ function Workspace({
           status: event.data?.status ?? session.status,
         });
       } catch (e) {
+        if (source === "voice") voice.failSession();
         if (e instanceof HttpError && e.status !== 409 && e.status < 500)
           persist({ ...session, lines: previous, retry: undefined });
         throw e;

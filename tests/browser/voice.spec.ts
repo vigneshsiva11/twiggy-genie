@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-async function open(page: Page, supported = true) {
+async function open(page: Page, supported = true, evaluation = false) {
   await page.addInitScript((available) => {
     // Only the speech boundary is synthetic. Auth, SSE, MCP and the database are real.
     class Recognition {
@@ -25,6 +25,20 @@ async function open(page: Page, supported = true) {
       onerror!: (e: unknown) => void;
       start() {
         document.body.dataset.language = this.lang;
+        document.body.dataset.starts = String(
+          Number(document.body.dataset.starts ?? 0) + 1,
+        );
+        if (document.body.dataset.autoTranscript) {
+          const text = document.body.dataset.autoTranscript;
+          queueMicrotask(() => {
+            this.onresult({
+              results: [[{ transcript: text, confidence: 0.99 }]],
+            });
+            this.onresult({
+              results: [[{ transcript: text, confidence: 0.99 }]],
+            });
+          });
+        }
         this.onstart();
         if (this.continuous)
           this.onresult({ results: [[{ transcript: "Show dosa" }]] });
@@ -71,6 +85,10 @@ async function open(page: Page, supported = true) {
       value: {
         speak: (u: SpeechSynthesisUtterance) => {
           document.body.dataset.spoken = u.text;
+          if (document.body.dataset.finishSpeech)
+            queueMicrotask(() => {
+              u.onend?.(new Event("end") as SpeechSynthesisEvent);
+            });
         },
         cancel: () => {
           delete document.body.dataset.spoken;
@@ -78,13 +96,33 @@ async function open(page: Page, supported = true) {
       },
     });
   }, supported);
-  await page.goto("/");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await button("New here? Create an account").click();
-  await page.getByLabel("Email").fill(randomUUID() + "@example.test");
-  await page.getByLabel("Password").fill(randomUUID());
-  await button("Create account").click();
+  if (evaluation) {
+    const auth = await page.request.post("/api/eval/token", {
+      data: { diet: "veg", allergens: [], city: "Bengaluru", budget: 500 },
+    });
+    expect(auth.ok()).toBe(true);
+    const { token } = await auth.json();
+    const conversation = await page.request.post("/api/genie/conversations", {
+      headers: { Authorization: "Bearer " + token },
+      data: {},
+    });
+    expect(conversation.ok()).toBe(true);
+    const { conversationId: id } = await conversation.json();
+    await page.addInitScript(
+      (value) =>
+        sessionStorage.setItem("twiggy.session", JSON.stringify(value)),
+      { token, id, lines: [] },
+    );
+    await page.goto("/");
+  } else {
+    await page.goto("/");
+    await button("New here? Create an account").click();
+    await page.getByLabel("Email").fill(randomUUID() + "@example.test");
+    await page.getByLabel("Password").fill(randomUUID());
+    await button("Create account").click();
+  }
   await button("Voice").click();
   return button;
 }
@@ -366,4 +404,46 @@ test("stalled playback stops and releases the microphone", async ({ page }) => {
   await expect(page.getByText(/Playback timed out/)).toBeVisible();
   await button("Start recording").click();
   await expect(page.getByText(/Listening/)).toBeVisible();
+});
+
+test("continuous session relistens after playback and stops on explicit pause", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  await page.getByText("Continuous voice", { exact: true }).click();
+  await page.evaluate(() => {
+    document.body.dataset.autoTranscript = "Show dosa";
+    document.body.dataset.finishSpeech = "yes";
+  });
+  await page.getByLabel("Auto-send clear discovery requests").check();
+  await button("Start continuous voice").click();
+  await expect
+    .poll(async () =>
+      Number(await page.locator("body").getAttribute("data-starts")),
+    )
+    .toBeGreaterThanOrEqual(2);
+  await button("Pause session").click();
+  const starts = await page.locator("body").getAttribute("data-starts");
+  await page.waitForTimeout(750);
+  expect(await page.locator("body").getAttribute("data-starts")).toBe(starts);
+  await button("Stop session").click();
+  await expect(
+    page.getByText("Continuous voice", { exact: true }),
+  ).toBeVisible();
+});
+test("continuous session reviews cart edits and never auto-submits duplicates", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  await page.getByText("Continuous voice", { exact: true }).click();
+  await page.evaluate(() => {
+    document.body.dataset.autoTranscript = "add D0002";
+  });
+  await page.getByLabel("Auto-send clear discovery requests").check();
+  await button("Start continuous voice").click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue("add D0002");
+  await expect(button("Send & listen")).toBeVisible();
+  await button("Stop session").click();
+  await button("Discard draft").click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue("");
 });

@@ -53,7 +53,13 @@ const browser = window as Window & {
 const EngineClass =
   browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 
-export function useVoice(active: boolean, setText: (s: string) => void) {
+export function useVoice(
+  active: boolean,
+  setText: (s: string) => void,
+  blocked: boolean,
+  occupied: boolean,
+  sendVoice: (text: string) => void,
+) {
   const mic = useRef<Recognition | null>(null);
   const audio = useRef<SpeechSynthesisUtterance | null>(null);
   const [language, choose] = useState("en-IN");
@@ -63,6 +69,16 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   const [uncertain, flag] = useState(false);
   const [draft, review] = useState(false);
   const [playing, play] = useState(false);
+  const [session, setSession] = useState<
+    "off" | "running" | "paused" | "error"
+  >("off");
+  const sessionRef = useRef(session);
+  const [autoSend, setAutoSend] = useState(false);
+  const automatic = useRef(false);
+  const pending = useRef(false);
+  const playbackEpoch = useRef(0);
+  const latestSend = useRef(sendVoice);
+  latestSend.current = sendVoice;
   const [enabled, enable] = useState(false);
   const [spoken, allow] = useState(true);
   const [local, device] = useState(false);
@@ -118,6 +134,20 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   useEffect(() => {
     audible.current = active && enabled && spoken;
   }, [active, enabled, spoken]);
+  function sessionState(next: typeof session) {
+    sessionRef.current = next;
+    setSession(next);
+  }
+  function failSession() {
+    if (sessionRef.current === "running") sessionState("error");
+  }
+  function stopSession(next: "off" | "paused" = "off") {
+    sessionState(next);
+    playbackEpoch.current++;
+    pending.current = false;
+    discard();
+    silence();
+  }
   function silence() {
     if (audio.current) {
       audio.current = null;
@@ -137,10 +167,13 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   }
   useEffect(() => {
     if (!active) {
-      discard();
-      silence();
+      stopSession();
     }
     return () => {
+      playbackEpoch.current++;
+      sessionRef.current = "off";
+      pending.current = false;
+      audible.current = false;
       const current = mic.current;
       mic.current = null;
       try {
@@ -155,12 +188,14 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     };
   }, [active]);
   function listen() {
-    if (!EngineClass || mic.current || installing) return;
+    if (!active || !EngineClass || mic.current || installing) return;
     if (!local && !navigator.onLine) {
+      failSession();
       report(failure("network"));
       return;
     }
     if (local && pack !== "available") {
+      failSession();
       report(
         "Device language unavailable. Download it or select browser recognition.",
       );
@@ -170,9 +205,11 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     // active speech, keep the microphone closed until a new user gesture.
     silence();
     if (window.speechSynthesis?.speaking) {
+      failSession();
       report("Audio still playing. Start recording again when quiet.");
       return;
     }
+    pending.current = false;
     report("");
     change("Waiting for microphone…");
     try {
@@ -200,12 +237,13 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       };
       current.onerror = ({ error }) => {
         if (!valid()) return;
-        mic.current = null;
-        change("");
+        failSession();
+        discard();
         report(error === "no-speech" ? noResult() : failure(error));
       };
       current.onnomatch = () => {
         if (!valid()) return;
+        failSession();
         discard();
         report("Speech unclear. Nothing sent. Try again or type.");
       };
@@ -217,8 +255,35 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
         if (!valid()) return;
         mic.current = null;
         change("");
-        if (!text) return report(noResult());
-        if (text.length > 600) return report("Try a shorter, clearer request.");
+        if (!text) {
+          failSession();
+          return report(noResult());
+        }
+        if (text.length > 600) {
+          failSession();
+          return report("Try a shorter, clearer request.");
+        }
+        // Close recognition before opening the network or playback boundary.
+        try {
+          current.abort();
+        } catch {
+          /* Already ended. */
+        }
+        if (
+          sessionRef.current === "running" &&
+          automatic.current &&
+          !lowConfidence &&
+          /^(?:(?:show|find|search) (?:me )?(?:[a-z]+ ){0,2}[a-z]+|view cart|track order|[a-z]+ dikhao)[.!?]?$/i.test(
+            text,
+          ) &&
+          !/\b(?:add|put|order|cancel|remove|delete|set|change|confirm|approve|checkout|preview|mat|nahi|not|don't)\b/i.test(
+            text,
+          )
+        ) {
+          pending.current = true;
+          latestSend.current(text);
+          return;
+        }
         flag(lowConfidence);
         setText(text);
         review(true);
@@ -230,18 +295,26 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
           .filter(Boolean)
           .join(" ");
         lowConfidence = Array.from(results).some(
-          (r) => typeof r[0]?.confidence === "number" && r[0].confidence < 0.75,
+          (r) => typeof r[0]?.confidence !== "number" || r[0].confidence < 0.75,
         );
         if (!longRequest) finish();
       };
       current.start();
     } catch {
       discard();
+      failSession();
       report("Could not start speech. Type instead.");
     }
   }
-  function speak(text: string) {
-    if (!audible.current || mic.current) return;
+  function speak(text: string, epoch: number) {
+    if (epoch !== playbackEpoch.current) return;
+    if (
+      !audible.current ||
+      mic.current ||
+      sessionRef.current === "paused" ||
+      sessionRef.current === "error"
+    )
+      return;
     if (
       /bearer\s|eyJ[\w-]+\.|password|api[_ -]?key|APPROVE HIGH VALUE|ACK BUDGET|https?:\/\//i.test(
         text,
@@ -254,6 +327,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     const fallback = () => {
       audio.current = null;
       play(false);
+      failSession();
       report("Playback unavailable. Read the reply in chat.");
     };
     try {
@@ -280,6 +354,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
     silence();
     review(false);
     report("");
+    return ++playbackEpoch.current;
   }
   function stopRecording() {
     change("Transcribing…");
@@ -287,6 +362,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       mic.current?.stop();
     } catch {
       discard();
+      failSession();
       report("Recording stopped. Try again or type.");
     }
   }
@@ -299,6 +375,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       () => {
         if (mic.current) {
           if (longCapture) return stopRecording();
+          failSession();
           discard();
           report("Recording timed out. Try again or type.");
         }
@@ -310,15 +387,67 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => {
+      failSession();
       silence();
       report("Playback timed out. Read the reply in chat.");
     }, 60000);
     return () => clearTimeout(timer);
   }, [playing]);
+  useEffect(() => {
+    if (blocked) pending.current = false;
+    if (
+      session !== "running" ||
+      !active ||
+      blocked ||
+      occupied ||
+      draft ||
+      recording ||
+      playing ||
+      pending.current
+    )
+      return;
+    // Give the browser time to release speech output before opening capture.
+    const timer = setTimeout(() => {
+      if (sessionRef.current === "running") listen();
+    }, 400);
+    return () => clearTimeout(timer);
+  });
+  function sessionControls() {
+    return (
+      <div className="voice-session">
+        <strong role="status">
+          {session === "running"
+            ? playing
+              ? "Speaking"
+              : blocked
+                ? "Thinking"
+                : phase ||
+                  (draft ? "Review transcript" : "Preparing microphone")
+            : session === "paused"
+              ? "Paused"
+              : "Voice session needs attention"}
+        </strong>
+        <button
+          type="button"
+          onClick={() =>
+            session === "running"
+              ? stopSession("paused")
+              : sessionState("running")
+          }
+        >
+          {session === "running" ? "Pause session" : "Resume session"}
+        </button>
+        <button type="button" onClick={() => stopSession()}>
+          Stop session
+        </button>
+      </div>
+    );
+  }
   function controls(blocked: boolean, occupied: boolean) {
     if (draft)
       return (
         <div className="voice review-bar">
+          {session !== "off" && sessionControls()}
           <strong role="status">
             Voice draft
             {longRequest && !uncertain ? " · Check for missing words." : ""}
@@ -348,12 +477,14 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       );
     return (
       <div className="voice">
+        {session !== "off" && sessionControls()}
         <button
           type="button"
           aria-expanded={enabled}
           onClick={() => {
             discard();
             silence();
+            stopSession();
             enable(!enabled);
           }}
         >
@@ -364,7 +495,9 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
             <>
               <select
                 aria-label="Speech language"
-                disabled={blocked || recording || installing}
+                disabled={
+                  blocked || recording || installing || session !== "off"
+                }
                 value={language}
                 onChange={(e) => {
                   choose(e.target.value);
@@ -415,14 +548,23 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
                   >
                     <Square size={14} /> Stop
                   </button>
-                  <button type="button" onClick={discard}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sessionRef.current === "running"
+                        ? stopSession("paused")
+                        : discard()
+                    }
+                  >
                     Discard
                   </button>
                 </>
               ) : (
                 <button
                   type="button"
-                  disabled={blocked || occupied || installing}
+                  disabled={
+                    blocked || occupied || installing || session !== "off"
+                  }
                   onClick={listen}
                 >
                   Start recording
@@ -433,6 +575,7 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
                   <input
                     type="checkbox"
                     checked={longRequest}
+                    disabled={session !== "off"}
                     onChange={(e) => setLongRequest(e.target.checked)}
                   />
                   Long request (50s)
@@ -444,11 +587,39 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
                   checked={spoken}
                   onChange={(e) => {
                     allow(e.target.checked);
-                    silence();
+                    if (sessionRef.current === "running") stopSession("paused");
+                    else silence();
                   }}
                 />{" "}
                 Read replies aloud
               </label>
+              {session === "off" && !recording && (
+                <details className="continuous-options">
+                  <summary>Continuous voice</summary>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={autoSend}
+                      onChange={(e) => {
+                        setAutoSend(e.target.checked);
+                        automatic.current = e.target.checked;
+                      }}
+                    />{" "}
+                    Auto-send clear discovery requests
+                  </label>
+                  <button
+                    type="button"
+                    disabled={blocked || occupied || installing}
+                    onClick={() => {
+                      allow(true);
+                      setLongRequest(false);
+                      sessionState("running");
+                    }}
+                  >
+                    Start continuous voice
+                  </button>
+                </details>
+              )}
               <small>
                 {local
                   ? "Recognition stays on device."
@@ -463,7 +634,14 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
             </small>
           ))}
         {playing && (
-          <button type="button" onClick={silence}>
+          <button
+            type="button"
+            onClick={() =>
+              sessionRef.current === "running"
+                ? stopSession("paused")
+                : silence()
+            }
+          >
             <VolumeX size={16} /> Stop playback
           </button>
         )}
@@ -477,5 +655,5 @@ export function useVoice(active: boolean, setText: (s: string) => void) {
       </div>
     );
   }
-  return { draft, recording, controls, speak, spoken, clear };
+  return { draft, recording, controls, speak, spoken, clear, failSession };
 }
