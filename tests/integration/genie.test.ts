@@ -992,3 +992,22 @@ it("searches on reviewed Hindi discovery without editing and enforces the allerg
   expect(await cart()).toEqual(before);
   expect((await send("add D0010")).data.code).toBe("ALLERGEN_CONFLICT");
 });
+it("asks for an unclear voice allergen, then searches in English with no stale language or edits", async () => {
+  const { send, cart } = await chat();
+  const before = await cart();
+  const voice = { source: "voice" };
+  const unclear = await send("मुझे पनीर रैप चाहिए पीने से एलर्जी है बजट 350 है", voice);
+  expect(unclear.last.text).toContain("Kis ingredient");
+  expect(unclear.events.some((e) => e.type === "tool_started")).toBe(false);
+  const result = await send(
+    "I am looking for an vegetarian lunch that can arrive within 30 minutes I would prefer a sandwich or something light and I do not want to spend more than 400 including delivery just show me the option for now",
+    voice,
+  );
+  expect(result.last.type).toBe("message_completed");
+  expect(result.last.text).toContain("Checkout blocked");
+  const calls = result.events.filter((e) => e.type === "tool_started");
+  expect(calls.length).toBeGreaterThan(0);
+  for (const call of calls)
+    expect(call.data).toEqual({ name: "search_restaurants" });
+  expect(await cart()).toEqual(before);
+});

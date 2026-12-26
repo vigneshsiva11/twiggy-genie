@@ -21,7 +21,7 @@ const constraints = z.strictObject({
 });
 export const intentSchema = z.strictObject({
   preferFast: z.boolean().optional(),
-  reviewDiscovery: z.boolean().optional(),
+  reviewDiscovery: z.enum(["constraints", "allergy"]).optional(),
   includesFees: z.boolean().optional(),
   preferredPrice: budget.optional(),
   preferredDish: z.boolean().optional(),

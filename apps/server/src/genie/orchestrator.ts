@@ -473,7 +473,10 @@ export async function orchestrate(ctx: Context): Promise<void> {
   if (intent.reviewDiscovery) {
     ctx.emit({
       type: "clarification_required",
-      text: "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
+      text:
+        intent.reviewDiscovery === "allergy"
+          ? "Kis ingredient se allergy hai? Dish aur allergy ka naam check karke poori request dobara bhejein. Cart mein kuch nahi badla."
+          : "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
     });
     return;
   }

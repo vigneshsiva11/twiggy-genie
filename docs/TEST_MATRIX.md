@@ -185,3 +185,5 @@ Browser tests use mocked recognition/TTS boundaries with real API, MCP and dispo
 ### M6B.5H mixed-script voice discovery
 
 Routing tests cover alternate dishes, Hindi numerals, allergy, ETA, conflicting budgets and negated edits. The Genie integration test checks one read-only search, ETA ranking, unchanged cart and allergy enforcement on a later addition. Transcript replay tests interpretation only. Repeat the human microphone check after deployment.
+
+Voice follow-up coverage includes ambiguous spoken allergens (no tools), switching to English meal preferences, explicit spending ceilings, ETA, fee warnings and unchanged cart. Verify real playback and relistening separately.

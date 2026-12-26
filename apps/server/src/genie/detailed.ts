@@ -70,6 +70,17 @@ export function detailedRequest(
   // event. Preserve all intervening qualifiers for the normal safety grammar.
   const text = normalize(
     input
+      .replace(/^i(?: am|'m) looking for\b/, "find")
+      .replace(/\bi(?: would|'d) prefer\b/, "i prefer")
+      .replace(
+        /\b(i prefer (?:an? )?[a-z]+(?: [a-z]+)?) or something light\b/,
+        "$1",
+      )
+      .replace(
+        /\b(?:and )?i (?:don't|do not) want to spend more than (?=\S)/,
+        "under ",
+      )
+      .replace(/\bjust show me (?:the )?options?(?: for now)?$/, " ")
       .replace(/\bhundered(?= rupees?\b)/g, "hundred")
       .replace(/\b(?:my )?maximum budget is\b/g, "under")
       .replace(

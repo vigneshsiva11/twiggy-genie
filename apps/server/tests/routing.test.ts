@@ -133,3 +133,30 @@ it.each(["मशरूम से एलर्जी है", "ऐड करो",
     expect(needsDiscoveryInterpretation(text, intent)).toBe(false);
   },
 );
+it.each(["sandwich", "wrap", "paneer roll"])(
+  "extracts a soft %s preference alongside a firm delivered ceiling",
+  (dish) => {
+    const result = parseMessage(
+      "I'm looking for a vegetarian lunch that can arrive within 25 minutes I'd prefer a " +
+        dish +
+        " or something light and I don't want to spend more than 380 including delivery just show me the options for now",
+    );
+    expect(result).toMatchObject({
+      action: "search",
+      language: "en",
+      query: dish,
+      preferredDish: true,
+      filters: { maxEta: 25 },
+      diet: "veg",
+      budget: 380,
+      includesFees: true,
+    });
+  },
+);
+it("does not choose between two explicit alternatives", () => {
+  expect(
+    parseMessage(
+      "I am looking for lunch I would prefer a dosa or a sandwich under 400 including delivery",
+    )?.action,
+  ).toBe("clarify");
+});

@@ -87,7 +87,7 @@ export function spokenDiscovery(input: string): Intent | undefined {
   const unclear: Intent = {
     action: "clarify",
     language: "hi",
-    reviewDiscovery: true,
+    reviewDiscovery: tokens.includes("allergy") ? "allergy" : "constraints",
   };
   let rest = " " + tokens.join(" ") + " ";
   const take = (pattern: RegExp) => {
@@ -119,6 +119,7 @@ export function spokenDiscovery(input: string): Intent | undefined {
       );
     }
   }
+  if (!rest.includes(" allergy ")) unclear.reviewDiscovery = "constraints";
   take(/ (?:अगर पॉसिबल|agar possible) (?:तो|to) (?:दो|do) (?=jaldi delivery )/);
   const preferFast = Boolean(take(/ (?:jaldi|fast|faster) delivery /));
   const fees = take(
