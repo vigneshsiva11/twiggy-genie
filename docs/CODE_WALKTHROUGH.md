@@ -122,3 +122,10 @@ The health response includes X-Twiggy-Revision only if Render supplies a valid 4
 Start with `packages/policy/src/pricing.ts`. The server prices integer rupee line items and adds a single simulated distance fee per basket. `packages/commerce/src/pricing.ts` checks the saved address city and uses the ETA distance. See README for the tariff. Search prices each candidate independently. An absent quote cannot establish delivered affordability. The cart exposes a nullable payable amount and a separate subtotal.
 
 In `packages/commerce/src/orders/checkout.ts`, preview and placement re-read the locked basket and pricing inputs. A changed fingerprint invalidates consent even at the same total. Orders already store both subtotal and total, so tracking derives the historical delivery fee by subtraction without a migration. Changing a session ceiling in `packages/commerce/src/context.ts` checks the previous value under the owner lock and expires existing approvals. This action is available only through the authenticated settings endpoint. Ordinary chat and tools can never raise a session limit.
+
+
+## M6B.7 cart and conversation UI
+
+The cart in `apps/web/src/main.tsx` reads the quote from commerce and compares its payable amount with the session limit or profile preference. The server saves the most recent accepted request limit separately in conversation state. A trusted limit revision clears that request label and invalidates approvals. Preview expiry is also checked server-side. The browser countdown is informational.
+
+`apps/server/src/genie/meal-read.ts` consumes supported read-only clauses. A future instruction about quantities does not grant permission to add an item. Unknown clauses fall back to the existing interpretation path. For two alternatives the orchestrator searches both with the same restrictions and interleaves unique results before assigning selection numbers. The catalog cannot verify oil content or schedule tomorrow’s delivery.

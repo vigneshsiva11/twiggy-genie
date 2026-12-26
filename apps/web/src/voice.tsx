@@ -505,9 +505,9 @@ export function useVoice(
         <strong role="status">
           {session === "running"
             ? playing
-              ? "Speaking"
+              ? "Speaking · Listening resumes after playback"
               : blocked
-                ? "Thinking"
+                ? "Thinking · Waiting for Genie"
                 : phase ||
                   (draft ? "Review transcript" : "Preparing microphone")
             : session === "paused"

@@ -100,6 +100,7 @@ export const pendingDiscoverySchema = intentSchema
   })
   .extend({ action: z.literal("search"), noAction: z.literal(true) });
 export const stateSchema = z.object({
+  requestBudget: budget.optional(),
   pendingDiscovery: pendingDiscoverySchema.optional(),
   unresolvedAllergy: z.boolean().optional(),
   includesFees: z.boolean().optional(),

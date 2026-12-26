@@ -1142,3 +1142,94 @@ nav button[aria-current] {
   text-align: left;
   overflow-wrap: anywhere;
 }
+
+.basket,
+.turn,
+.paper,
+.trace span,
+.dish,
+.mine {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.basket {
+  font-variant-numeric: tabular-nums;
+  gap: 16px;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.basket .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.basket .line {
+  display: grid;
+  gap: 6px;
+}
+.basket .line strong {
+  grid-row: 1;
+}
+.destination,
+.limits {
+  display: grid;
+  gap: 6px;
+  border-radius: 14px;
+  background: #f1f6ee;
+  padding: 14px;
+  color: #163e32;
+}
+.limits {
+  font-size: 0.89rem;
+  line-height: 1.45;
+}
+.limits div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.limits b,
+.basket .row b {
+  white-space: nowrap;
+}
+.basket [role="alert"],
+.paper [role="alert"] {
+  padding: 10px;
+  background: #fff1df;
+  color: #823e08;
+  border-radius: 10px;
+}
+.basket summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.basket details[open] summary {
+  margin-bottom: 6px;
+}
+.basket input,
+.paper input {
+  min-width: 0;
+  max-width: 100%;
+}
+.mine,
+.answer p {
+  white-space: pre-wrap;
+  line-height: 1.58;
+}
+.dish {
+  border-top: 1px solid #dce6dc;
+  align-items: center;
+}
+.dish small {
+  display: block;
+  line-height: 1.55;
+}
+.dish small span:not(.venue) {
+  display: block;
+  font-weight: 600;
+  color: #235a3c;
+}
+dialog[open] {
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}

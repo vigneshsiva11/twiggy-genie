@@ -66,6 +66,7 @@ export type Conversation = {
     pending?: Pending;
     orderId?: string;
     budget?: number;
+    requestBudget?: number;
     awaitingAdd?: number;
     candidates?: { id: string }[];
   };

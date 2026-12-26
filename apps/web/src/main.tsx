@@ -567,6 +567,14 @@ function Workspace({
       }
     });
   }
+  const expiry = snap?.conversation.state.pending?.expiresAt;
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!expiry) return;
+    tick(Date.now());
+    const timer = window.setInterval(() => tick(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [expiry]);
   if (!snap)
     return (
       <main className="gate">
@@ -585,6 +593,10 @@ function Workspace({
     conversation: { state },
   } = snap;
   const address = addresses.find((a) => a.is_default);
+  const limit = cart.hard_budget_rupees ?? state.budget;
+  const target = limit ?? profile.default_budget_rupees;
+  const balance =
+    cart.payable_rupees == null ? null : target - cart.payable_rupees;
   const count = cart.items.reduce((n, d) => n + d.quantity, 0);
   const blocked = busy || !!retry;
   function edit(d: Dish, action: "add" | "set" | "remove", quantity?: number) {
@@ -640,7 +652,7 @@ function Workspace({
     );
   }
   const basket = (
-    <div className="stack">
+    <div className="stack basket" aria-busy={busy}>
       <div className="row">
         <h2>Your cart</h2>
         <button
@@ -649,6 +661,7 @@ function Workspace({
           disabled={busy}
         >
           <RefreshCw size={16} />
+          {busy && " Updating…"}
         </button>
       </div>
       {!count ? (
@@ -659,8 +672,20 @@ function Workspace({
         </div>
       ) : (
         <>
+          <div className="destination">
+            <strong>{cart.restaurant_name}</strong>
+            <small>
+              {address
+                ? address.address_line + ", " + address.city
+                : "Save an address for a delivery quote"}
+            </small>
+            {cart.eta_minutes != null && (
+              <small>Estimated delivery · {cart.eta_minutes} min</small>
+            )}
+          </div>
           {cart.items.map((d) => (
             <div key={d.id} className="line">
+              <small>₹{d.price} each</small>
               <strong>{d.name}</strong>
               <div className="row">
                 <div className="chips">
@@ -730,10 +755,39 @@ function Workspace({
           </button>
         </>
       )}
-      <small>
-        Usual budget ₹{profile.default_budget_rupees}
-        {state.budget ? " · Limit ₹" + state.budget : ""} · {profile.diet}
-      </small>
+      <section className="limits" aria-label="Budget overview">
+        <strong>Budget · {profile.diet}</strong>
+        <div>
+          Saved preference <b>₹{profile.default_budget_rupees}</b>
+        </div>
+        {state.requestBudget != null && (
+          <div>
+            Last requested limit <b>₹{state.requestBudget}</b>
+          </div>
+        )}
+        <div>
+          Hard session limit <b>{limit ? "₹" + limit : "None"}</b>
+        </div>
+        {limit && state.requestBudget && state.requestBudget > limit && (
+          <small>
+            The earlier ₹{limit} limit stays active until you explicitly change
+            it below.
+          </small>
+        )}
+        {balance != null && (
+          <small>
+            ₹{Math.abs(balance)} {balance < 0 ? "over" : "left in"} your{" "}
+            {limit ? "hard limit" : "usual budget"}
+          </small>
+        )}
+        {cart.payable_rupees != null &&
+          cart.payable_rupees > profile.default_budget_rupees && (
+            <small>Separate budget acknowledgement required.</small>
+          )}
+        {cart.payable_rupees != null && cart.payable_rupees > 2000 && (
+          <small>Additional high-value approval required.</small>
+        )}
+      </section>
       <details>
         <summary>Change hard limit</summary>
         <form
@@ -1037,6 +1091,8 @@ function Workspace({
                         {address?.address_line}, {address?.city}
                       </p>
                       <small>
+                        Preview ID · {pending.confirmationId}
+                        <br />
                         Simulated order · Expires{" "}
                         {new Date(pending.expiresAt).toLocaleTimeString()}
                       </small>
@@ -1044,11 +1100,30 @@ function Workspace({
                       pending.addressId !== address?.id ||
                       pending.total !== cart.payable_rupees ||
                       !address ||
-                      Date.parse(pending.expiresAt) <= Date.now() ? (
-                        <p>Request a fresh preview.</p>
+                      Date.parse(pending.expiresAt) <= now ? (
+                        <div role="alert">
+                          {Date.parse(pending.expiresAt) <= now
+                            ? "Preview expired."
+                            : "Cart, price or address changed."}{" "}
+                          Request a fresh preview.
+                          <button
+                            type="button"
+                            onClick={() => send("Preview order")}
+                          >
+                            Refresh preview
+                          </button>
+                        </div>
                       ) : (
                         <>
                           <label>
+                            {Math.max(
+                              0,
+                              Math.ceil(
+                                (Date.parse(pending.expiresAt) - now) / 1000,
+                              ),
+                            )}
+                            s remaining · Step {pending.step + 1}
+                            <br />
                             Type exactly “{pending.instruction}” to approve
                             <input
                               required

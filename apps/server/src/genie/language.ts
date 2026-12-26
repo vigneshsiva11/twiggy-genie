@@ -1,4 +1,5 @@
 import { spokenDiscovery } from "./spoken-discovery.js";
+import { mealRead } from "./meal-read.js";
 import { detailedRequest } from "./detailed.js";
 import { conversational } from "./natural.js";
 import { allergen } from "../../../../packages/contracts/src/index.js";
@@ -118,6 +119,8 @@ export function parseMessage(input: string): Intent | undefined {
     .toLowerCase()
     .trim()
     .replace(/[.!?।]+$/, "");
+  const meal = mealRead(read);
+  if (meal) return meal;
   const base = read.replace(
     /(?:[.।, ]+)(?:and i have an allergy|i have an allergy|lekin mujhe allergy hai|aur mujhe allergy hai|और मुझे किसी चीज से एलर्जी है)(?: and i forgot to mention the ingredient|[. ]+pehle options dikhao)?$/u,
     "",

@@ -1,0 +1,154 @@
+import { it, vi, expect } from "vitest";
+import { randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { fresh, call } from "../tests/helpers.js";
+import { pool } from "../packages/database/src/client.js";
+import * as adapter from "../apps/server/src/genie/adapter.js";
+import { parseMessage } from "../apps/server/src/genie/language.js";
+
+it("validates compound requests and alternatives against independent delivery estimates", async () => {
+  const rows = (
+    await pool.query(
+      "select d.*,r.lat,r.lng,r.cuisine from dishes d join restaurants r on r.id=d.restaurant_id where r.city='Bengaluru' and r.is_open and d.veg_type='veg'",
+    )
+  ).rows;
+  expect(rows.length).toBeGreaterThan(100);
+  const calls = [];
+  const connect = adapter.connectTools;
+  vi.spyOn(adapter, "connectTools").mockImplementation(async (...params) => {
+    const sdk = await connect(...params);
+    return {
+      ...sdk,
+      call: async (name, args) => {
+        calls.push({ name, args });
+        return sdk.call(name, args);
+      },
+    };
+  });
+  const tests = [
+    [
+      "Mujhe aaj lunch ke liye kuch paneer-based khana chahiye, lekin bahut oily ya extra spicy nahi hona chahiye. Meri meeting 35 minutes mein start hone wali hai, isliye usse pehle delivery ho jaani chahiye. Delivery charges mila ke total ₹450 ke andar rakhna. Pehle sirf available options dikhao, cart mein kuch add mat karna.",
+      ["paneer"],
+      450,
+      35,
+    ],
+    [
+      "Kal breakfast ke liye mujhe idli ya vada jaisa kuch halka khana chahiye. Main vegetarian hoon aur mujhe peanuts se allergy hai, toh peanut-containing dishes bilkul suggest mat karna. Agar 25 minutes ke andar delivery possible hai toh options dikhao. Budget ₹300 including delivery hai, lekin abhi order confirm mat karna.",
+      ["idli", "vada"],
+      300,
+      25,
+    ],
+    [
+      "Mujhe dinner ke liye paneer ya paratha mein se koi achha vegetarian option suggest karo jo 40 minutes ke andar deliver ho sake. Total budget ₹550 delivery ke saath hai. Pehle options dikhao; main choose karne ke baad do plates add karunga. Agar baad mein main quantity ek karne ko bolun toh cart update karna, lekin meri permission ke bina order place bilkul mat karna.",
+      ["paneer", "paratha"],
+      550,
+      40,
+    ],
+    [
+      "Mujhe aaj lunch ke liye vegetarian dosa chahiye, delivery ke saath budget 350 hai, sirf options dikhao",
+      ["dosa"],
+      350,
+      null,
+    ],
+    [
+      "Mujhe veg idli chahiye delivery ke saath budget 400 hai, matlab 300, abhi cart mein kuch add mat karna",
+      ["idli"],
+      300,
+      null,
+    ],
+    [
+      "I need vegetarian idli delivered within 38 minutes including delivery under 390 rupees, just show options",
+      ["idli"],
+      390,
+      38,
+    ],
+    [
+      "मुझे शाकाहारी डोसा चाहिए जो तीस मिनट में पहुंच जाए और डिलीवरी सहित कुल खर्च चार सौ रुपये से अधिक न हो।",
+      ["dosa"],
+      400,
+      30,
+    ],
+  ];
+  for (const [i, [s, terms, b, t]] of tests.entries()) {
+    const token = await fresh({ diet: "veg" });
+    const path =
+      "genie/conversations/" +
+      (await call(token, "genie/conversations", "post", {}).expect(201)).body
+        .conversationId +
+      "/messages";
+    calls.length = 0;
+    const send = async (text) =>
+      (
+        await call(token, path, "post", {
+          messageId: randomUUID(),
+          source: "voice",
+          text,
+        }).expect(200)
+      ).text
+        .split("\n")
+        .filter((l) => l.startsWith("data: "))
+        .map((l) => JSON.parse(l.slice(6)))
+        .at(-1);
+    const first = await send(s);
+
+    const choices = first.data?.choices ?? [];
+    const cart = (await call(token, "cart")).body;
+    const fees = new Map();
+    const expected = rows.filter((d) => {
+      const rad = Math.PI / 180,
+        x = d.lat * rad,
+        y = 12.9716 * rad;
+      const angle = Math.asin(
+        Math.sqrt(
+          Math.sin((x - y) / 2) ** 2 +
+            Math.cos(x) *
+              Math.cos(y) *
+              Math.sin(((d.lng - 77.5946) * rad) / 2) ** 2,
+        ),
+      );
+      const minutes = d.prep_minutes + Math.ceil(31855 * angle);
+      const fee = Math.min(
+        50,
+        5 * Math.ceil(Math.max(0, Math.round(12742000 * angle) - 10000) / 1000),
+      );
+      fees.set(d.id, fee);
+      return (
+        terms.some((q) => d.name.toLowerCase().includes(q)) &&
+        (!t || minutes <= t) &&
+        (!b || d.price + fee <= b) &&
+        (i !== 0 || d.spice_level <= 3) &&
+        (i !== 1 || !d.allergens.includes("peanut"))
+      );
+    });
+    if (process.env.CATALOG_TRACE === "yes")
+      appendFileSync(
+        ".local/meal-audit.jsonl",
+        JSON.stringify({
+          i,
+          parsed: parseMessage(s),
+          calls,
+          eligible: expected.length,
+          shown: choices.length,
+          reply: first.text,
+          cap: cart.hard_budget_rupees,
+        }) + "\n",
+      );
+    expect(first.type).toBe("message_completed");
+    expect(calls.map((c) => c.name)).toEqual(
+      terms.map(() => "search_restaurants"),
+    );
+    expect(calls.map((c) => c.args.q)).toEqual(terms);
+    expect(choices.length > 0).toBe(expected.length > 0);
+    for (const d of choices)
+      expect(
+        expected.some(
+          (row) =>
+            row.id === d.id &&
+            row.price + fees.get(row.id) === d.delivered_total_rupees,
+        ),
+      ).toBe(true);
+    expect(cart).toMatchObject({ items: [], hard_budget_rupees: b });
+    if (i === 0) expect(first.text).toMatch(/oil/i);
+    if (i === 1) expect(first.text).toMatch(/kal/i);
+  }
+}, 90000);

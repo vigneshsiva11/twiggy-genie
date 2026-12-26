@@ -87,6 +87,8 @@ export function detailedRequest(
   // Normalize complete read-only clauses without deleting arbitrary negatives.
   if (/\b(show|find|recommend|suggest)\b/.test(input)) {
     input = input
+      .replace(/^i need (?=vegetarian )/, "show ")
+      .replace(/\bjust show options$/, "show options")
       .replace(/\bwith (?:a )?maximum (?:total|spend) of\b/, "under")
       .replace(/\bminutes[.] (?=(?:show|find|suggest|recommend) )/, "minutes ")
       .replace(

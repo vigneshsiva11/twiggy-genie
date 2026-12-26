@@ -143,6 +143,7 @@ export async function reviseBudget(a: Actor, input: unknown) {
       const state = {
         ...(c.state as Record<string, unknown>),
         budget: next ?? undefined,
+        requestBudget: undefined,
         includesFees: next !== null,
         pending: undefined,
         pendingDiscovery: undefined,

@@ -271,3 +271,10 @@ This replaces the earlier unknown-fee behavior. The catalog supplies no delivery
 | Desktop and mobile review, lost responses and voice recovery | `tests/browser/order.spec.ts` and `voice.spec.ts` |
 
 The browser tests use a synthetic catalog. Voice regression uses scripted inputs and does not measure human microphone recognition. Production approval requires a separate human action.
+
+
+## M6B.7 cart and conversation UI
+
+Run `pnpm exec vitest run evaluation/meal-read.test.mjs` with the private test database. Seven multilingual searches use authenticated messaging and the MCP SDK. The independent catalog check prices open vegetarian Bengaluru dishes, filters time, spice and exclusions, checks displayed IDs and verifies the empty cart and active cap. Current estimates cannot promise future availability. The read-only cases use text with a voice source marker, so they do not measure speech recognition.
+
+`tests/browser/budget.spec.ts` checks two successive limits, then a trusted change. It captures local Chrome screenshots at 1440×900, 1280×677, 820×900 and 390×480. The short mobile viewport approximates a keyboard.

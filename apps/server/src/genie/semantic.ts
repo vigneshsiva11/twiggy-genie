@@ -6,6 +6,7 @@ import {
   type State,
 } from "./contracts.js";
 import { spokenDiscovery } from "./spoken-discovery.js";
+import { mealRead } from "./meal-read.js";
 import { parseMessage } from "./language.js";
 import { interpretGemini } from "./provider.js";
 import { reconcileRead } from "./reconcile.js";
@@ -40,6 +41,8 @@ export async function interpret(
   metrics: { tokens: number },
   voice: boolean,
 ): Promise<Intent> {
+  const read = mealRead(text);
+  if (read) return intentSchema.parse(read);
   const local = parseMessage(text);
   const fallback: Intent = local ?? {
     action: "clarify",

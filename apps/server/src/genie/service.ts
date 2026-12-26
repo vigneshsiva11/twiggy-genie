@@ -229,6 +229,7 @@ async function respond(
       budget: intent.budget,
       requireFeeQuote: Boolean(intent.budget && intent.includesFees),
     });
+    if (intent.budget) state.requestBudget = intent.budget;
     if (applied.hard_budget_rupees) state.budget = applied.hard_budget_rupees;
     if (applied.require_fee_quote) state.includesFees = true;
     if (intent.action === "search") {

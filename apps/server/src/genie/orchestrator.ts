@@ -164,6 +164,27 @@ async function discover(ctx: Context) {
 }
 async function search(ctx: Context) {
   let choices = await discover(ctx);
+  if (
+    ctx.intent.alternateQuery &&
+    !ctx.intent.preferredDish &&
+    !ctx.addressRequired
+  ) {
+    const other = await discover({
+      ...ctx,
+      state: { ...ctx.state },
+      intent: {
+        ...ctx.intent,
+        query: ctx.intent.alternateQuery,
+        alternateQuery: undefined,
+      },
+    });
+    const merged = choices
+      .flatMap((item, i) => [item, ...other.slice(i, i + 1)])
+      .concat(other.slice(choices.length));
+    choices = ctx.state.candidates = [
+      ...new Map(merged.map((d) => [d.id, d])).values(),
+    ].slice(0, 10);
+  }
   if (ctx.addressRequired && !choices.length) {
     ctx.emit({
       type: "clarification_required",
@@ -289,6 +310,12 @@ async function search(ctx: Context) {
             "In filters mein " + requested + " ka delivery match nahi mila. ",
           )
       : "";
+  const caveat = [
+    /\bkal\b/i.test(ctx.text)
+      ? "Yeh abhi ke estimates hain. Kal ki delivery schedule ya guarantee nahi kar sakta. "
+      : "",
+    /\boily\b/i.test(ctx.text) ? "Oil ki quantity verify nahi ho sakti. " : "",
+  ].join("");
   const intro = alternative
     ? say(
         ctx,
@@ -300,6 +327,7 @@ async function search(ctx: Context) {
     type: "message_completed",
     text:
       summary +
+      caveat +
       intro +
       (!choices.length && summary
         ? say(
