@@ -113,3 +113,11 @@ For requests with pauses, select **Long request (50s)** before starting and pres
 The previous short mode finalized the first result. A human trial repeatedly lost the end of a multi-constraint request. Long mode now uses the latest cumulative recognition result and waits for the end event before showing one draft. No automatic restarts or submissions. A missing browser end event is bounded by the transcription timeout. The short mode remains the default.
 
 For acceptance, report first-take recognition, reviewed submissions, provider attribution, tool execution, saved cart changes and audible replies separately. Public tool traces omit arguments. Never infer Gemini success just from a completed search or use typed controls as human speech evidence.
+
+### Spoken review of a meal search
+
+In Voice settings, leave auto-send enabled and select **Read back supported meal searches for spoken review** before starting continuous voice. Use English (India) for Roman Hinglish, and leave the separate 50-second manual capture option off for a continuous checkout test. Allow microphone access in Chrome.
+
+For a supported read-only meal request, listen to the complete draft. Say “send search” or “search now” only if the draft is accurate. Say “discard” to try again. Conflicting or low-confidence answers do not submit the draft. A search decision cannot authorize checkout. Unsupported drafts still need screen review and do not qualify as a hands-free pass.
+
+After each reply wait for Listening. For a single portion say “add the first one”, then “preview order”. Check the spoken details before giving any approval. Extra budget and high-value challenges still require their separate approvals. Do not treat a session with manual corrections or typed approval as hands-free.

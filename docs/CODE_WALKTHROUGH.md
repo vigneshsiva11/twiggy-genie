@@ -128,7 +128,7 @@ In `packages/commerce/src/orders/checkout.ts`, preview and placement re-read the
 
 The cart in `apps/web/src/main.tsx` reads the quote from commerce and compares its payable amount with the session limit or profile preference. The server saves the most recent accepted request limit separately in conversation state. A trusted limit revision clears that request label and invalidates approvals. Preview expiry is also checked server-side. The browser countdown is informational.
 
-`apps/server/src/genie/meal-read.ts` consumes supported read-only clauses. A future instruction about quantities does not grant permission to add an item. Unknown clauses fall back to the existing interpretation path. For two alternatives the orchestrator searches both with the same restrictions and interleaves unique results before assigning selection numbers. The catalog cannot verify oil content or schedule tomorrow’s delivery.
+`packages/contracts/src/meal-read.ts` is shared with the voice UI and re-exported by `apps/server/src/genie/meal-read.ts`. It consumes supported read-only clauses. A future instruction about quantities does not grant permission to add an item. Unknown clauses fall back to the existing interpretation path. For two alternatives the orchestrator searches both with the same restrictions and interleaves unique results before assigning selection numbers. The catalog cannot verify oil content or schedule tomorrow’s delivery.
 
 
 ### M6B.7 continuous voice checkout

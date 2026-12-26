@@ -662,3 +662,57 @@ test("misheard ordinal needs explicit consent and conflicting checkout alternati
     "Confirm the order.",
   ]);
 });
+test("a reviewed meal search can reach a single bound placement without clicks after Start", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  const query =
+    "Mujhe dinner ke liye vegetarian dosa ya idli chahiye jo 40 minutes ke andar deliver ho sake. Total budget 490 rupaye delivery ke saath hai. Pehle options dikhao, cart mein kuch add mat karna.";
+  const sent: Array<{ text: string; source: string; bound: boolean }> = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST") {
+      const m = r.postDataJSON();
+      sent.push({
+        text: m.text,
+        source: m.source,
+        bound: !!m.confirmationId && !!m.voiceChallenge,
+      });
+    }
+  });
+  await page.getByLabel(/Read back supported/).check();
+  await page.evaluate((q) => {
+    document.body.dataset.finishSpeech = "yes";
+    document.body.dataset.queue = JSON.stringify([
+      q,
+      "confirm",
+      "send search",
+      "add the first one",
+      "preview order",
+      "Confirm this order",
+    ]);
+    const synth = window.speechSynthesis;
+    const say = synth.speak.bind(synth);
+    synth.speak = (u) => {
+      if (u.text.includes(q)) document.body.dataset.read = "yes";
+      if (u.text.startsWith("Nothing sent"))
+        document.body.dataset.blocked = "yes";
+      say(u);
+    };
+  }, query);
+  await button("Start continuous voice").click();
+  await expect(
+    page.getByText(/^(Order placed\.|Order place ho gaya\.)$/),
+  ).toBeVisible({ timeout: 25000 });
+  await expect(page.locator("body")).toHaveAttribute("data-read", "yes");
+  await expect(page.locator("body")).toHaveAttribute("data-blocked", "yes");
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-review",
+    /1 times .*Delivery fee .*Final total .*Deliver to .+, Bengaluru/,
+  );
+  await expect(button("Start continuous voice")).toBeVisible();
+  expect(sent).toEqual(
+    [query, "add the first one", "preview order", "Confirm this order"].map(
+      (text, i) => ({ text, source: "voice", bound: i === 3 }),
+    ),
+  );
+});

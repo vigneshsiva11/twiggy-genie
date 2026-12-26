@@ -62,6 +62,7 @@ import {
   voiceDecision,
   type Binding,
 } from "./voice-order";
+import { mealRead } from "../../../packages/contracts/src/meal-read";
 import type { Pending } from "./api";
 export function useVoice(
   active: boolean,
@@ -72,13 +73,16 @@ export function useVoice(
   preview?: Pending,
   firstDish?: string,
 ) {
+  const [spokenReview, setSpokenReview] = useState(false);
+  const searchDraft = useRef<string | undefined>(undefined);
   const clarifyAdd = useRef<string | undefined>(undefined);
   const [recover, setRecover] = useState<{
     text: string;
     versions: string[];
     parts: Candidate[][];
   }>();
-  function resetAdd() {
+  function resetReview() {
+    searchDraft.current = undefined;
     clarifyAdd.current = undefined;
     setRecover(undefined);
   }
@@ -98,6 +102,9 @@ export function useVoice(
   const [versions, setVersions] = useState<string[]>([]);
   const [draft, review] = useState(false);
   const [playing, play] = useState(false);
+  // A fast speech engine can start and end in one React batch. Wake the
+  // session effect even if the final playing state is unchanged.
+  const [, playbackEnded] = useState(0);
   const [session, setSession] = useState<
     "off" | "running" | "paused" | "error"
   >("off");
@@ -166,7 +173,7 @@ export function useVoice(
   }, [active, enabled, spoken, session]);
   function sessionState(next: typeof session) {
     if (next !== "running") {
-      resetAdd();
+      resetReview();
       armed.current = undefined;
       emptyRetried.current = false;
     }
@@ -262,7 +269,8 @@ export function useVoice(
       let candidates: string[] = [];
       let captured: Candidate[][] = [];
       stopping.current = false;
-      if (longRequest && !armed.current) current.continuous = true;
+      if (longRequest && !armed.current && !searchDraft.current)
+        current.continuous = true;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
       // Browser sound events are hints only. Never retain audio or auto-send.
@@ -351,9 +359,37 @@ export function useVoice(
             report("Microphone stopped.");
             return;
           }
+          const search = searchDraft.current;
+          if (search) {
+            const send = /^(?:send search|search now)[.!]?$/i;
+            if (
+              previewRef.current ||
+              /^(?:no|discard|discard search|try again)[.!]?$/i.test(text)
+            ) {
+              resetReview();
+              speak(
+                "Draft discarded. Please repeat your request.",
+                playbackEpoch.current,
+              );
+            } else if (
+              !lowConfidence &&
+              captured.length === 1 &&
+              captured[0].every((a) => send.test(a.transcript))
+            ) {
+              resetReview();
+              pending.current = true;
+              latestSend.current(search);
+            } else {
+              speak(
+                "Nothing sent. Say send search to search for the draft, or discard.",
+                playbackEpoch.current,
+              );
+            }
+            return;
+          }
           const proposed = clarifyAdd.current;
           if (proposed) {
-            resetAdd();
+            resetReview();
             const yes = /^(?:yes|yes add it|haan|हाँ|हां)[.!।]?$/iu;
             if (
               !previewRef.current &&
@@ -398,6 +434,24 @@ export function useVoice(
             armed.current = undefined;
             pending.current = true;
             latestSend.current(text, bound);
+            return;
+          }
+          // The same complete, read-only grammar runs again on the server.
+          // A draft decision never carries an order binding.
+          if (
+            spokenReview &&
+            automatic.current &&
+            !previewRef.current &&
+            mealRead(text)
+          ) {
+            searchDraft.current = text;
+            setRecover({ text, versions: candidates, parts: captured });
+            speak(
+              "I heard: " +
+                text +
+                ". If that is correct, say send search. Otherwise say discard.",
+              playbackEpoch.current,
+            );
             return;
           }
           if (
@@ -501,6 +555,7 @@ export function useVoice(
         if (
           !longRequest ||
           armed.current ||
+          searchDraft.current ||
           clarifyAdd.current ||
           /^(stop|pause|रुको|स्टॉप|bas karo)$/i.test(text)
         )
@@ -528,6 +583,7 @@ export function useVoice(
       )
     ) {
       if (binding) failSession();
+      if (searchDraft.current) failSession();
       report("Review this reply on screen.");
       return;
     }
@@ -557,6 +613,7 @@ export function useVoice(
             armed.current = binding;
           audio.current = null;
           play(false);
+          playbackEnded((n) => n + 1);
         }
       };
       utterance.onerror = () => {
@@ -569,7 +626,7 @@ export function useVoice(
     }
   }
   function clear() {
-    resetAdd();
+    resetReview();
     armed.current = undefined;
     discard();
     silence();
@@ -917,6 +974,15 @@ export function useVoice(
               </label>
               {session === "off" && !recording && (
                 <div className="continuous-options">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={spokenReview}
+                      disabled={!autoSend}
+                      onChange={(e) => setSpokenReview(e.target.checked)}
+                    />
+                    Read back supported meal searches for spoken review
+                  </label>
                   <label>
                     <input
                       type="checkbox"
