@@ -1,4 +1,8 @@
-import { catalogTerm } from "../../../../packages/contracts/src/alternative-frame.js";
+import {
+  catalogTerm,
+  correctionAnchor,
+  normalizeSlots,
+} from "../../../../packages/contracts/src/alternative-frame.js";
 import { Failure, allergen } from "../../../../packages/contracts/src/index.js";
 import {
   tighten,
@@ -38,6 +42,8 @@ async function respond(
   // Preserve uncertainty across turns, including provider errors. Never send
   // a pending confirmation or an arbitrary model guess through this gate.
   const text = message.text.normalize("NFKC").toLowerCase();
+  const correction = state.dishCorrection;
+  delete state.dishCorrection;
   const suspect =
     /से\s+अर्जी|\bse arji\b|(?:मुझे|मुझको|mujhe)\s+\S+\s+(?:एनर्जी|energy)\s+(?:है|hai)/iu.test(
       text,
@@ -168,6 +174,32 @@ async function respond(
   }
   // Any unrelated turn breaks the link to a previous preview.
   delete state.pending;
+  // Only a bare, grounded food pair can resume a previously failed read.
+  // All other turns consume the prompt, including approval and allergy turns.
+  const canRepair =
+    !resumed &&
+    !mentionsAllergy &&
+    !state.unresolvedAllergy &&
+    !state.awaitingAdd &&
+    !state.replacementFor;
+  if (
+    canRepair &&
+    correction &&
+    correction.until > Date.now() &&
+    /^[\p{L}\p{M}\s]+[.!?।]?$/u.test(text.trim())
+  ) {
+    const words = normalizeSlots(text);
+    const [first, join, second] = words;
+    if (
+      words.length === 3 &&
+      first === correction.read.query &&
+      catalogTerm(second) &&
+      first !== second &&
+      ["or", "aur", "और", "and"].includes(join)
+    ) {
+      resumed = { ...correction.read, alternateQuery: second };
+    }
+  }
   let intent: Intent;
   try {
     intent =
@@ -189,6 +221,29 @@ async function respond(
     )
       return askAllergy();
     throw error;
+  }
+  if (
+    canRepair &&
+    !resumed &&
+    intent.action === "clarify" &&
+    !intent.uncertainFields?.length &&
+    !intent.reviewDiscovery &&
+    !intent.operation &&
+    !state.candidates.length
+  ) {
+    const anchor = correctionAnchor(text);
+    const read = anchor && pendingRead({ ...anchor, action: "search" });
+    if (read) {
+      state.dishCorrection = {
+        read: { ...read, preferences: anchor?.preferences },
+        until: Date.now() + 120000,
+      };
+      emit({
+        type: "clarification_required",
+        text: `I heard ${read.query}. Say both dishes with “or” between them to search within ${read.filters?.maxEta} minutes and ₹${read.budget} including delivery. Cart unchanged.`,
+      });
+      return;
+    }
   }
   trace({
     stage: "reconciled",

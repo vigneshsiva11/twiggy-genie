@@ -124,6 +124,27 @@ export function matchesDish(candidate: string, expected: string) {
   );
 }
 export function alternativeFrame(text: string) {
+  return readFrame(text, false);
+}
+
+// Only for a failed discovery. A single recognized dish can anchor a
+// correction prompt, but cannot authorize a search by itself.
+export function correctionAnchor(text: string) {
+  const read = readFrame(text, true)?.intent;
+  if (
+    read?.action === "search" &&
+    read.query &&
+    !read.alternateQuery &&
+    read.budget &&
+    read.includesFees &&
+    read.filters?.maxEta &&
+    read.diet &&
+    !read.allergens?.length
+  )
+    return read;
+}
+
+function readFrame(text: string, forRepair: boolean) {
   const w = normalizeSlots(text);
   if (w.length < 12 || !w.includes("show") || !w.includes("delivery")) return;
   // Repair a misheard conjunction only between independently known foods
@@ -156,6 +177,7 @@ export function alternativeFrame(text: string) {
       ),
     );
   if (
+    !(forRepair && terms.length === 1) &&
     !single &&
     (terms.length !== 2 ||
       !w.slice(start + 1, w.lastIndexOf(terms[1].split(" ")[0])).includes("or"))

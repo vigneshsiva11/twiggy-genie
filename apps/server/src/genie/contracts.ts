@@ -109,6 +109,14 @@ export const pendingDiscoverySchema = intentSchema
 export const stateSchema = z.object({
   requestBudget: budget.optional(),
   pendingDiscovery: pendingDiscoverySchema.optional(),
+  dishCorrection: z
+    .object({
+      read: pendingDiscoverySchema.extend({
+        preferences: intentSchema.shape.preferences,
+      }),
+      until: z.number(),
+    })
+    .optional(),
   unresolvedAllergy: z.boolean().optional(),
   includesFees: z.boolean().optional(),
   language,

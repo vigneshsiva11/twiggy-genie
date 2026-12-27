@@ -1,3 +1,4 @@
+import { correctionAnchor } from "./alternative-frame.js";
 import { expect, it } from "vitest";
 import { alternativeFrame, matchesDish } from "./alternative-frame.js";
 const request =
@@ -97,4 +98,23 @@ it("repairs dish conjunctions only in discovery and never interprets clock notat
   expect(
     alternativeFrame(meal.replace("ar dhal", "artist"))?.intent.action,
   ).not.toBe("search");
+});
+
+it("only retains independently supported discovery constraints for dish repair", () => {
+  const ask =
+    "Show vegetarian rice for dinner mild spice in 32 minutes maximum 360 including delivery";
+  expect(correctionAnchor(ask)).toMatchObject({
+    query: "rice",
+    budget: 360,
+    noAction: true,
+  });
+  for (const invalid of [
+    ask.replace("360", "3:60"),
+    ask + " without peanuts",
+    ask + " add it now",
+    ask.replace("32 minutes", "a while"),
+    ask + " or paneer",
+    ask + " allergy",
+  ])
+    expect(correctionAnchor(invalid), invalid).toBeUndefined();
 });

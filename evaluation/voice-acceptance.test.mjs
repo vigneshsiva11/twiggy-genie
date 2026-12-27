@@ -45,7 +45,12 @@ it("checks twelve voice-source journeys against independently priced catalog row
       "दोपहर के खाने के लिए शाकाहारी चावल या पराठा दिखाओ मुझे बहुत तीखा नहीं चाहिए मध्य तीखा चलेगा डिलीवरी सहित अधिकतम 410 रुपए और 39 मिनट के अंदर चाहिए अभी कुछ मत डालना",
     ],
   ].map(([id, text]) => ({ ...matrix.find((row) => row.id === id), text }));
-  for (const c of [...matrix, ...replays]) {
+  const corrections = ["paneer aur dal", "paneer or dal"].map((answer) => ({
+    ...matrix.find((row) => row.id === "E1"),
+    answer,
+    text: "that's what I sent before show me a vegetarian paneer are there I usually like hot food but actually mild would be tonight I need it in 43 minutes and maximum 455 including delivery",
+  }));
+  for (const c of [...matrix, ...replays, ...corrections]) {
     calls.length = intents.length = 0;
     const token = await fresh({ diet: "veg" });
     const path =
@@ -77,6 +82,15 @@ it("checks twelve voice-source journeys against independently priced catalog row
         ).rows[0].count,
       );
     let end = await send(c.text);
+    if (c.answer) {
+      expect(end.type).toBe("clarification_required");
+      expect(end.text).toContain("Say both dishes");
+      expect(calls).toEqual([]);
+      end = await send(
+        c.answer,
+        c.answer.includes(" or ") ? { source: "typed" } : {},
+      );
+    }
     if (c.id === "E2") {
       expect.soft(calls.length).toBe(0);
       expect.soft(end.text).toMatch(/ingredient/i);
@@ -84,7 +98,7 @@ it("checks twelve voice-source journeys against independently priced catalog row
     }
     const found = end.data?.choices ?? [],
       basket = await cart();
-    if (c.id !== "E2") {
+    if (c.id !== "E2" && !c.answer) {
       const intent = intents[0];
       expect(intent, c.id).toMatchObject({
         action: "search",
@@ -99,7 +113,7 @@ it("checks twelve voice-source journeys against independently priced catalog row
       expect(intent.allergens ?? []).toEqual(
         c.flags.filter((f) => ["soy", "peanut"].includes(f)),
       );
-    } else expect(end.text).toContain("Confirmed exclusion");
+    } else if (!c.answer) expect(end.text).toContain("Confirmed exclusion");
     expect(await orders()).toBe(0);
     console.log(
       "CHECK",
