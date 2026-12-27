@@ -50,7 +50,28 @@ it("checks twelve voice-source journeys against independently priced catalog row
     answer,
     text: "that's what I sent before show me a vegetarian paneer are there I usually like hot food but actually mild would be tonight I need it in 43 minutes and maximum 455 including delivery",
   }));
-  for (const c of [...matrix, ...replays, ...corrections]) {
+  const noisy =
+    "show me vegetarian rice are noodles for dinners actually make it milld delivery within 40 minutes maximum 500 rupees including delivery just so options";
+  const narrowed = await oracle(pool, [
+    {
+      id: "E1-pair",
+      terms: ["rice", "noodles"],
+      cap: 500,
+      maxEta: 40,
+      flags: ["veg", "mild"],
+      text: noisy,
+    },
+    {
+      id: "E1-narrow",
+      terms: ["rice"],
+      cap: 500,
+      maxEta: 40,
+      flags: ["veg", "mild"],
+      text: noisy.replace("rice are", "rice at"),
+      answer: "I told vegetarian rice",
+    },
+  ]);
+  for (const c of [...matrix, ...replays, ...corrections, ...narrowed]) {
     calls.length = intents.length = 0;
     const token = await fresh({ diet: "veg" });
     const path =

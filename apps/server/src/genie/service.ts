@@ -174,7 +174,7 @@ async function respond(
   }
   // Any unrelated turn breaks the link to a previous preview.
   delete state.pending;
-  // Only a bare, grounded food pair can resume a previously failed read.
+  // Only an explicit grounded dish selection can resume a previously failed read.
   // All other turns consume the prompt, including approval and allergy turns.
   const canRepair =
     !resumed &&
@@ -190,6 +190,36 @@ async function respond(
   ) {
     const words = normalizeSlots(text);
     const [first, join, second] = words;
+    // A speaker may narrow the request to one of the two heard names.
+    // No extra numbers, exclusions, changes to diet or action words.
+    const selected = words.at(-1);
+    if (
+      correction.read.alternateQuery &&
+      selected &&
+      [correction.read.query, correction.read.alternateQuery].includes(
+        selected,
+      ) &&
+      words
+        .slice(0, -1)
+        .every((v) =>
+          [
+            "i",
+            "told",
+            "said",
+            "meant",
+            "only",
+            "just",
+            "please",
+            correction.read.diet,
+          ].includes(v),
+        )
+    ) {
+      resumed = {
+        ...correction.read,
+        query: selected,
+        alternateQuery: undefined,
+      };
+    }
     if (
       words.length === 3 &&
       first === correction.read.query &&
@@ -240,7 +270,7 @@ async function respond(
       };
       emit({
         type: "clarification_required",
-        text: `I heard ${read.query}. Say both dishes with “or” between them to search within ${read.filters?.maxEta} minutes and ₹${read.budget} including delivery. Cart unchanged.`,
+        text: `I heard ${read.query}${read.alternateQuery ? " and " + read.alternateQuery + ". Say one name for just that dish" : ""}. Say both dishes with “or” between them to search within ${read.filters?.maxEta} minutes and ₹${read.budget} including delivery. Cart unchanged.`,
       });
       return;
     }

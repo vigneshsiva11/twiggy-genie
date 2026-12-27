@@ -16,12 +16,12 @@ export const scenarios = fs
   });
 // Independent distance, ETA and tariff calculation for the evaluation address.
 // No application pricing or search function participates in the expected result.
-export async function oracle(pool) {
+export async function oracle(pool, cases = scenarios) {
   const { rows } = await pool.query(
     "select d.*,r.lat,r.lng from dishes d join restaurants r on r.id=d.restaurant_id where r.city='Bengaluru' and r.is_open and d.veg_type='veg'",
   );
   if (rows.length < 100) throw Error("Private test catalog required");
-  return scenarios.map((c) => {
+  return cases.map((c) => {
     const expected = new Map();
     for (const d of rows) {
       const rad = Math.PI / 180,

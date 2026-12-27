@@ -127,14 +127,14 @@ export function alternativeFrame(text: string) {
   return readFrame(text, false);
 }
 
-// Only for a failed discovery. A single recognized dish can anchor a
+// Only for a failed discovery. Recognized dishes can anchor a
 // correction prompt, but cannot authorize a search by itself.
 export function correctionAnchor(text: string) {
   const read = readFrame(text, true)?.intent;
   if (
     read?.action === "search" &&
     read.query &&
-    !read.alternateQuery &&
+    !alternativeFrame(text) &&
     read.budget &&
     read.includesFees &&
     read.filters?.maxEta &&
@@ -145,13 +145,18 @@ export function correctionAnchor(text: string) {
 }
 
 function readFrame(text: string, forRepair: boolean) {
-  const w = normalizeSlots(text);
+  const w = normalizeSlots(text).map((word) => {
+    // De-duplicate letters only for soft ranking words. Never alter prices,
+    // dish names, allergens, negations or commands.
+    const hint = word.replace(/([a-z])\1+/g, "$1");
+    return ["mild", "medium", "spicy"].includes(hint) ? hint : word;
+  });
   if (w.length < 12 || !w.includes("show") || !w.includes("delivery")) return;
   // Repair a misheard conjunction only between independently known foods
   // in this read-only frame. Never split arbitrary words or numbers.
   for (let i = 1; i < w.length; i++) {
     if (!dishes.has(w[i - 1])) continue;
-    if (w[i] === "ar" && dishes.has(w[i + 1])) w[i] = "or";
+    if (["ar", "are"].includes(w[i]) && dishes.has(w[i + 1])) w[i] = "or";
     else if (/^(?:ar|or)(?:dhal|daal|dal)$/.test(w[i]))
       w.splice(i, 1, "or", "dal");
   }
@@ -177,7 +182,13 @@ function readFrame(text: string, forRepair: boolean) {
       ),
     );
   if (
-    !(forRepair && terms.length === 1) &&
+    !(
+      forRepair &&
+      (terms.length === 1 ||
+        (terms.length === 2 &&
+          dishes.has(w[start + 2]) &&
+          w[start + 1] === "at"))
+    ) &&
     !single &&
     (terms.length !== 2 ||
       !w.slice(start + 1, w.lastIndexOf(terms[1].split(" ")[0])).includes("or"))
