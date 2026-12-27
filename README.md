@@ -76,7 +76,9 @@ Evidence for [revision 3eaabd7](https://github.com/vigneshsiva11/twiggy-genie/co
 | Multilingual discovery | 110 submissions across 54 cases | 86 menus, 18 independently checked empty results, 6 allergy clarifications. Typed and voice-source replays use PostgreSQL and MCP. |
 | Live Gemini | Two aligned searches in two probes | Local authenticated execution with the live provider. Too small to estimate general accuracy. |
 | Browser automation | 44 passed | Includes simulated speech, rejection, relistening and trusted checkout |
-| Human microphone | Long Hinglish speech reached a grounded menu | A later [voice update](https://github.com/vigneshsiva11/twiggy-genie/commit/16b578f70a5ca2e538fb241339081c36e1fe87c5) recorded relistening, spoken approval and microphone shutdown. Cart and preview required clicks. Uninterrupted checkout remains pending. |
+| Human microphone | One uninterrupted simulated checkout on [frontend e6a221c](https://github.com/vigneshsiva11/twiggy-genie/commit/e6a221c419afeb8103b14ba000467ee025b7446c) with backend 3eaabd7 | One Start, seven automatic restarts, one serving, ₹231 payable, one bound spoken approval and one receipt. No further clicks or typing. |
+
+The first “confirm” in that run scored 0.635, below the 0.75 confidence threshold. Genie asked again. Only the second, at 0.908, reached trusted checkout. This is evidence for one Chrome session, not a microphone accuracy estimate.
 
 [Verification matrix](docs/TEST_MATRIX.md) · [Voice checks](docs/VOICE_CHECKS.md) · [Organizer evaluation method](evaluation/official.spec.mjs)
 

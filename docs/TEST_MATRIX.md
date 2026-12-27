@@ -319,7 +319,7 @@ The final two long-discovery cases cover a monitored Hindi-script transcript and
 
 ## Voice acceptance and release preparation · 27 December 2026
 
-M6B.7A pending. M6B.8 pending. M6C pending. M7 preparation started, submission incomplete.
+**M6B.7A passed** in one monitored human session. M6B.8 pending. M6C pending. M7 preparation started, submission incomplete.
 
 Require one Start, real recognition, grounded recommendations, playback completion before capture, a single cart change, an audible item, quantity, delivery charge, total and saved address, bound approval, one simulated receipt and microphone shutdown. Track clicks, retries and recognition errors separately. No additional clicks, typing or synthetic recognition qualify. Automated idempotency tests are separate from the human evidence.
 
@@ -329,3 +329,14 @@ A second Hindi-mode attempt returned usable confidence for long speech but zero 
 After two unclear spoken search decisions, the client pauses with the original request available for explicit review. The regression verifies three captures including the original request, an unchanged draft and zero message submissions.
 
 On 16b578f, Chrome reported 0.908 for the successful Hindi search decision and for the single final confirmation. The spoken preview included the item, delivery fee of ₹0, ₹231 total and saved address. The voice request carried a preview ID and challenge. The UI recorded placement and returned to idle. The run required manual review of conflicting alternatives for first-item selection and preview. It does not pass the uninterrupted gate. Regression checks require a separate spoken decision for each uncertain operation, with no change on rejection and no placement authority from a clarification.
+
+### M6B.7A human acceptance · 27 December 2026
+
+The user confirmed the final Chrome run worked. Vercel served the verified e6a221c frontend against Render 3eaabd7. Earlier assisted runs remain excluded. From Start through placement the monitor recorded one click, no typing, eight microphone starts and seven completed readbacks. Each restart followed playback by 412–430 ms. All four network messages were voice-originated.
+
+1. A Hinglish lunch request asked for vegetarian paneer or paratha, medium spice, 45 minutes and ₹480 including delivery. After draft review, two authenticated searches returned ten options with an empty cart.
+2. One add operation put one regular Paneer Butter Masala in the cart. The first preview request had conflicting recognition alternatives. Genie asked for clarification. An unclear reply did not trigger a preview. The user repeated the request by voice.
+3. One preview read the item, quantity, ₹0 delivery, ₹231 payable and saved address. The first spoken confirmation scored 0.635 and triggered another question. The next scored 0.908 and matched the pending preview ID and voice challenge.
+4. One simulated placement receipt arrived, the cart cleared and the voice session returned to idle without restarting. Duplicate receipt replay is tested separately in tests/integration/genie.test.ts. The human session did not deliberately retry placement.
+
+This is one successful session on one device. Recognition confidence varies. Retain manual review, the existing confidence threshold, server binding and the separate extra spending approvals. No later milestone was executed.
