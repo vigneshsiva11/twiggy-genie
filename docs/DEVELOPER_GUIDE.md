@@ -236,3 +236,7 @@ The catalog specifies item prices and preparation times. It supplies no delivery
 Discovery quotes cover the indicated quantity ordered alone. The cart charges delivery once for the whole basket. Check quote_status and payable_rupees before relying on a total. Without a usable address, the displayed item subtotal cannot authorize checkout. A preview lasts up to five minutes. Address, price, restrictions, availability and cart changes can invalidate it sooner.
 
 The lowest active hard limit applies to the final INR total. Use the cart’s Change hard limit form to explicitly revise it. PATCH /api/session/budget accepts previous, next and the exact instruction SET LIMIT followed by the new amount or CLEAR LIMIT with null next. This invalidates approvals. The server still requires explicit order confirmation, separate acknowledgment above the usual budget and additional approval above ₹2,000.
+
+### Unclear spoken search decisions
+
+With Long request selected, continuous recognition remains enabled for search review and preview decisions. Say “Search karo” after an accurate search readback. Two unclear search responses pause listening and restore the original draft. Review or discard it. This manual fallback does not qualify as a hands-free pass. Approval of an order still requires the current server challenge and an unambiguous, sufficiently confident decision.

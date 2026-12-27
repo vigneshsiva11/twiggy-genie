@@ -79,6 +79,7 @@ export function useVoice(
 ) {
   const [spokenReview, setSpokenReview] = useState(false);
   const repair = useRef<ReturnType<typeof voiceRepair>>(undefined);
+  const failedReviews = useRef(0);
   const searchDraft = useRef<string | undefined>(undefined);
   const clarifyAdd = useRef<string | undefined>(undefined);
   const [recover, setRecover] = useState<{
@@ -87,6 +88,7 @@ export function useVoice(
     parts: Candidate[][];
   }>();
   function resetReview() {
+    failedReviews.current = 0;
     repair.current = undefined;
     searchDraft.current = undefined;
     clarifyAdd.current = undefined;
@@ -293,13 +295,10 @@ export function useVoice(
       let candidates: string[] = [];
       let captured: Candidate[][] = [];
       stopping.current = false;
-      if (
-        longRequest &&
-        !armed.current &&
-        !searchDraft.current &&
-        !repair.current
-      )
-        current.continuous = true;
+      // Chrome may report zero confidence on every single-shot follow-up
+      // after a continuous Hindi turn. Keep capture mode stable. Review and
+      // checkout still require one final segment and unanimous alternatives.
+      if (longRequest) current.continuous = true;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
       // Browser sound events are hints only. Never retain audio or auto-send.
@@ -458,9 +457,20 @@ export function useVoice(
               // selection, preview and approval turns for the rest of checkout.
               setShortFollowUp(true);
               latestSend.current(search);
+            } else if (++failedReviews.current >= 2) {
+              // Keep the meal, never the unclear command, for explicit review.
+              stopSession("paused");
+              setParts(recover?.parts ?? []);
+              setVersions(recover?.versions ?? [search]);
+              setText(search);
+              flag(true);
+              review(true);
+              report(
+                "Voice review paused. Nothing sent. Check the original draft before sending.",
+              );
             } else {
               speak(
-                "Nothing sent. Say send search to search for the draft, or discard.",
+                "Nothing sent. Say send search or search karo clearly, or discard.",
                 playbackEpoch.current,
               );
             }

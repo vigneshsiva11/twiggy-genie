@@ -61,7 +61,10 @@ async function open(page: Page, supported = true, evaluation = false) {
               {
                 transcript: text,
                 confidence:
-                  document.body.dataset.zeroConfidence === text ? 0 : 0.99,
+                  document.body.dataset.zeroConfidence === text ||
+                  (document.body.dataset.singleShotZero && !this.continuous)
+                    ? 0
+                    : 0.99,
               },
               ...(alternatives[text] ?? []).map((transcript) => ({
                 transcript,
@@ -710,7 +713,13 @@ for (const long of [false, true])
         }
       });
       await page.getByLabel(/Read back supported/).check();
-      if (long) await page.getByLabel("Long request (50s)").check();
+      if (long) {
+        await page.getByLabel("Long request (50s)").check();
+        // Reproduce Chrome returning zero for single-shot review and checkout.
+        await page.evaluate(() => {
+          document.body.dataset.singleShotZero = "yes";
+        });
+      }
       await page.evaluate((q) => {
         document.body.dataset.finishSpeech = "yes";
         document.body.dataset.queue = JSON.stringify([
@@ -993,6 +1002,7 @@ test("Hindi-script discovery preserves long capture for a second meal request", 
   await page.getByLabel(/Read back supported/).check();
   await page.evaluate((q) => {
     document.body.dataset.finishSpeech = "yes";
+    document.body.dataset.singleShotZero = "yes";
     document.body.dataset.queue = JSON.stringify([
       q[0],
       "सेंड सर्च",
@@ -1011,4 +1021,33 @@ test("Hindi-script discovery preserves long capture for a second meal request", 
   await expect(page.locator(".answer").last()).toContainText("≤₹500");
   await expect(button("Start continuous voice")).toBeVisible();
   expect(sent).toEqual(queries);
+});
+
+test("two zero-confidence search decisions pause without losing the original meal", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  const query =
+    "Show vegetarian paneer or paratha within 45 minutes for a maximum of 480 rupees including delivery.";
+  let sends = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST") sends++;
+  });
+  await page.getByLabel(/Long request/).check();
+  await page.getByLabel(/Read back supported/).check();
+  await page.evaluate((q) => {
+    document.body.dataset.finishSpeech = "yes";
+    document.body.dataset.zeroConfidence = "सर्च करो";
+    document.body.dataset.queue = JSON.stringify([
+      q,
+      "सर्च करो",
+      "सर्च करो",
+      "send search",
+    ]);
+  }, query);
+  await button("Start continuous voice").click();
+  await expect(button("Resume session")).toBeVisible({ timeout: 16000 });
+  await expect(page.locator(".transcript textarea")).toHaveValue(query);
+  await expect(page.locator("body")).toHaveAttribute("data-starts", "3");
+  expect(sends).toBe(0);
 });
