@@ -39,3 +39,23 @@ it("canonicalizes translated or qualified alternatives without accepting unrelat
   expect(matchesDish("fried rice", "rice")).toBe(false);
   expect(matchesDish("rice or dosa", "rice")).toBe(false);
 });
+
+it("reviews only the remaining spoken dish after a dropped alternative", () => {
+  const truncated =
+    "मुझे कुछ स्पाइसी नॉर्थ इंडियन खान का पराठा स्पाइसी नहीं मीडियम स्पाइसी चलेगा डिलीवरी 45 मिनिट्स के अंदर चाहिए और मैक्सिमम 550 रुपए इंक्लूडिंग डिलीवरी स्पेंड कर सकता हूं प्ले ऑप्शंस बताओ फिर मैं डिसाइड करुंगा";
+  const parsed = alternativeFrame(truncated)?.intent;
+  expect(parsed).toMatchObject({
+    action: "search",
+    query: "paratha",
+    noAction: true,
+    includesFees: true,
+    budget: 550,
+    filters: { maxEta: 45 },
+    preferences: { spice: "medium", cuisine: "north indian" },
+  });
+  expect(parsed?.alternateQuery).toBeUndefined();
+  expect(
+    alternativeFrame(truncated.replace("पराठा", "या पराठा"))?.intent.action,
+  ).not.toBe("search");
+  expect(alternativeFrame("एस आईटी इंक्लूड डिलीवरी")).toBeUndefined();
+});

@@ -106,7 +106,10 @@ export function useVoice(
     () => sessionStorage.getItem("twiggy.longRequest") === "yes",
   );
   const [shortFollowUp, setShortFollowUp] = useState(false);
-  const longRequest = longPreference && !shortFollowUp;
+  // A reviewed search enables short commands, but the next turn can be
+  // another long discovery. Do not finalize its first recognition segment.
+  const longRequest = longPreference;
+  const allowShortCommand = !longPreference || shortFollowUp;
   const [liveText, setLiveText] = useState("");
   const liveBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -431,10 +434,13 @@ export function useVoice(
           }
           const search = searchDraft.current;
           if (search) {
-            const send = /^(?:send search|search now)[.!]?$/i;
+            const send =
+              /^(?:send search|search now|सेंड सर्च|सर्च करो|खोजो)[.!।]?$/iu;
             if (
               previewRef.current ||
-              /^(?:no|discard|discard search|try again)[.!]?$/i.test(text)
+              /^(?:no|discard|discard search|try again|डिस्कार्ड|नहीं)[.!।]?$/iu.test(
+                text,
+              )
             ) {
               resetReview();
               speak(
@@ -550,7 +556,7 @@ export function useVoice(
             !previewRef.current &&
             firstDish &&
             automatic.current &&
-            !longRequest &&
+            allowShortCommand &&
             (/^(?:happy|appy|at|had) (?:the )?first (?:one|option)[.!]?$/i.test(
               text,
             ) ||
@@ -567,7 +573,7 @@ export function useVoice(
             return;
           }
           if (
-            !longRequest &&
+            allowShortCommand &&
             automatic.current &&
             !lowConfidence &&
             candidates.length === 1 &&
@@ -580,7 +586,7 @@ export function useVoice(
         }
         if (
           sessionRef.current === "running" &&
-          !longRequest &&
+          allowShortCommand &&
           automatic.current &&
           !lowConfidence &&
           candidates.length === 1 &&
@@ -662,6 +668,7 @@ export function useVoice(
             (spokenReview
               ? supportedSearch(text)
               : directSearch(text) || compoundDiscovery(text)) ||
+            (shortFollowUp && simpleVoiceAction(text)) ||
             reviewedAlternative(text) ||
             voiceRepair(text)
           )

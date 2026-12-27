@@ -975,3 +975,40 @@ for (const [index, query] of [
       expect(sent).toEqual([query]);
     },
   );
+
+test("Hindi-script discovery preserves long capture for a second meal request", async ({
+  page,
+}) => {
+  const queries = [
+    "मुझे कुछ स्पाइसी नॉर्थ इंडियन खाना खाने का मन है शायद पनीर करी या पराठा एक्चुअली बहुत ज्यादा स्पाइसी नहीं मीडियम स्पाइसी चलेगा डिलीवरी 45 मिनट के अंदर चाहिए और मैक्सिमम 550 रुपए इंक्लूडिंग डिलीवरी स्पेंड कर सकता हूं पहले ऑप्शंस बताओ फिर मीन डिसाइड करुंगा",
+    "देखो मुझे आज डिनर के लिए कुछ टेस्टी वेजिटेरियन खाना ऑर्डर करना है लेकिन पहले ऑप्शंस देखना चाहता हूं पनीर या राइस बेस्ड डिश चलेगी मुझे पीनट्स अवॉइड करने हैं और डिलीवरी भी जल्दी चाहिए प्रेफरेबली 30 से 40 मिनट के अंदर टोटल बिल डिलीवरी चार्जेस मिला के 500 रुपए के अंदर होना चाहिए अगर कोई ऑप्शन मैच नहीं होता तो बता देना लेकिन मेरी परमिशन के बिना कार्ट में कुछ ऐड या ऑर्डर प्लेस मत करना",
+  ];
+  const button = await open(page, true, true);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST")
+      sent.push(r.postDataJSON().text);
+  });
+  await page.getByLabel(/Long request/).check();
+  await page.getByLabel(/Read back supported/).check();
+  await page.evaluate((q) => {
+    document.body.dataset.finishSpeech = "yes";
+    document.body.dataset.queue = JSON.stringify([
+      q[0],
+      "सेंड सर्च",
+      q[1],
+      "सर्च करो",
+      "stop",
+    ]);
+  }, queries);
+  await button("Start continuous voice").click();
+  await expect(page.locator(".answer")).toHaveCount(2, { timeout: 26000 });
+  await expect(page.locator(".answer").first()).toContainText(
+    "prefer medium spice",
+  );
+  await expect(page.locator(".answer").first()).toContainText("≤₹550");
+  await expect(page.locator(".answer").last()).toContainText("bina peanut");
+  await expect(page.locator(".answer").last()).toContainText("≤₹500");
+  await expect(button("Start continuous voice")).toBeVisible();
+  expect(sent).toEqual(queries);
+});

@@ -25,9 +25,14 @@ type FrameIntent = {
 // and attached to their own units. Unrecognized filler has no authority.
 const aliases = new Map<string, string>();
 for (const row of [
+  "add ऐड एड",
+  "place प्लेस",
+  "permission परमिशन",
+  "mila मिला मिलाकर",
+  "saath साथ",
   "paneer पनीर",
   "paratha पराठा परांठा पराठे",
-  "rice चावल",
+  "rice चावल राइस",
   "pulao पुलाव",
   "idli इडली",
   "vada वड़ा वडा",
@@ -46,35 +51,35 @@ for (const row of [
   "samosa समोसा",
   "khichdi खिचड़ी",
   "salad सलाद",
-  "veg vegetarian शाकाहारी",
+  "veg vegetarian शाकाहारी वेज वेजिटेरियन वेजीटेरियन",
   "jain जैन",
-  "or या ya",
-  "show find compare suggest recommend dikhao batao dekhna दिखाओ बताओ",
+  "or या ya ऑर ऑर",
+  "show देखना find compare suggest recommend dikhao batao dekhna दिखाओ बताओ सजेस्ट दिखाइए",
   "option options choices विकल्प",
-  "minutes minute mins min minut मिनट",
-  "delivery डिलीवरी",
+  "minutes minute mins min minut मिनट मिनिट्स मिनट्स मिनिट",
+  "delivery डिलीवरी डिलिवरी",
   "budget बजट",
-  "maximum max अधिकतम",
+  "maximum max अधिकतम मैक्सिमम",
   "around about roughly lagbhag लगभग",
   "rupees rupaye rupee रुपये रुपए",
-  "peanut peanuts groundnut groundnuts मूंगफली",
+  "peanut peanuts groundnut groundnuts मूंगफली पीनट पीनट्स पीनटस",
   "allergy allergic एलर्जी",
-  "avoid excluding exclude बिना without",
-  "spicy teekha तीखा",
-  "medium madhyam मध्यम",
+  "avoid excluding exclude बिना without अवॉइड अवॉयड",
+  "spicy teekha तीखा स्पाइसी",
+  "medium madhyam मध्यम मीडियम मिडियम",
   "mild हल्का",
-  "fast faster jaldi जल्दी",
+  "fast faster jaldi जल्दी फास्ट",
   "cart कार्ट",
   "order ऑर्डर",
   "later baad बाद",
-  "not mat नहीं मत nahi never don't dont नहीं",
-  "actually correction sorry बल्कि",
-  "north उत्तर",
-  "south दक्षिण",
-  "indian भारतीय",
+  "not mat नहीं मत nahi never don't dont नहीं नही",
+  "actually correction sorry बल्कि एक्चुअली एक्चुली",
+  "north उत्तर नॉर्थ नार्थ",
+  "south दक्षिण साउथ",
+  "indian भारतीय इंडियन",
   "from se से",
   "in andar अंदर",
-  "with including सहित",
+  "with including सहित इंक्लूडिंग इंक्लुडिंग इन्क्लूडिंग इंक्लूसिव",
   "to तक",
 ]) {
   const [key, ...variants] = row.split(" ");
@@ -120,13 +125,7 @@ export function matchesDish(candidate: string, expected: string) {
 }
 export function alternativeFrame(text: string) {
   const w = normalizeSlots(text);
-  if (
-    w.length < 12 ||
-    !w.includes("or") ||
-    !w.includes("show") ||
-    !w.includes("delivery")
-  )
-    return;
+  if (w.length < 12 || !w.includes("show") || !w.includes("delivery")) return;
   const terms: string[] = [];
   let start = -1;
   for (const [i, word] of w.entries()) {
@@ -134,9 +133,24 @@ export function alternativeFrame(text: string) {
     if (!terms.length) start = i;
     terms.push(word + (w[i + 1] === "curry" ? " curry" : ""));
   }
+  // A recognizer can drop one alternative. Only offer the dish actually
+  // heard for review. An orphaned conjunction or digit is not a dish.
+  const single =
+    terms.length === 1 &&
+    !w.includes("or") &&
+    /[ऀ-ॿ]/u.test(text) &&
+    w.includes("minutes") &&
+    w.includes("with") &&
+    w.includes("rupees") &&
+    !w.some((v) =>
+      ["add", "place", "order", "cart", "remove", "confirm", "update"].includes(
+        v,
+      ),
+    );
   if (
-    terms.length !== 2 ||
-    !w.slice(start + 1, w.lastIndexOf(terms[1].split(" ")[0])).includes("or")
+    !single &&
+    (terms.length !== 2 ||
+      !w.slice(start + 1, w.lastIndexOf(terms[1].split(" ")[0])).includes("or"))
   )
     return;
   const language =
@@ -343,7 +357,7 @@ export function alternativeFrame(text: string) {
     language,
     noAction: true,
     query: terms[0],
-    alternateQuery: terms[1],
+    ...(terms[1] ? { alternateQuery: terms[1] } : {}),
     ...(has("jain") ? { diet: "jain" } : has("veg") ? { diet: "veg" } : {}),
     ...(exclusions.length ? { allergens: exclusions } : {}),
     ...(approximate ? { preferredPrice: cap } : { budget: cap }),
