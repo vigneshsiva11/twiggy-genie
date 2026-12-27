@@ -392,3 +392,36 @@ A fresh English virtual-audio session completed on e2ef6b5. After Start there we
 Six synthesis start/end pairs preceded six automatic restarts (451, 572, 436, 548, 561 and 1,007 ms). No active synthesis overlapped a recognition start. This is generated audio evidence. The previous human Hinglish checkout remains separate. English human microphone acceptance remains unverified.
 
 Both generated Hindi attempts and both generated Hinglish attempts stopped at review without a submitted message. Generated “Stop” stopped the microphone. A silent track produced no submission and ended with the attention prompt. Browser regression coverage separately exercised pause, missing speech and conflicting approvals. The independent English audio checkout passed. Full multilingual audio acceptance remains partial.
+
+## M6C independent judge checks, 27 December 2026
+
+The initial public run used Render e2ef6b5 and isolated Bengaluru evaluation accounts. The official Streamable HTTP SDK listed eight tools. Discovery enabled SDK output validation, which raised -32602 for correctly blocked requests because the published schemas only described success. An SDK request decoded with CallToolResultSchema confirmed the underlying rejection codes. The fix describes each original success shape and a strict error object as separate alternatives. No tool inputs, approval checks or commerce operations changed. The new integration regression failed before this change and passed afterward.
+
+### Hosted commerce and safety
+
+- POST /api/eval/token accepted city, diet, allergens and budget. Missing and invalid bearer credentials returned 401 at /mcp. Search for rice returned nine restaurants under ₹400 and 40 minutes. R001 listed 22 compatible dishes. D0001 at ₹343 persisted across SDK reconnection after a two-to-one REST correction. Another account saw an empty cart.
+- An isolated simulated checkout quoted six servings at ₹343 each plus ₹50 delivery. The ₹2,108 payable amount and saved address matched the preview. A scripted test fixture exercised the documented challenge flow. Placement failed before each separate confirmation, profile warning acknowledgment and high-value approval. Reused steps returned 422. Two concurrent placements and a retry with the same key shared one order ID. A different key failed with CONFIRMATION_CONSUMED. Foreign tracking and cancellation failed. Owner tracking showed PLACED, then CANCELLED after cancellation. The cart was empty.
+- Jain and peanut exclusions rejected D0001 and D0010 respectively. A ₹380 hard budget blocked ₹343 plus ₹50. Edited address and changed cart each invalidated an approved preview. Removal of the default address blocked preview. Supplied address, user ID, approval boolean and zero quantity were rejected. Forged challenge and foreign challenge access returned 403.
+- Dedicated database checks covered expiry, injection through chat and catalog descriptions, metadata-only logging, invalid JWT claims, rate limiting, provider timeout and bounded retry behavior. No production database tampering or throttling load test.
+
+### Five fresh discovery journeys
+
+Each row used vegetarian discovery with no immediate mutation. Each term was a separate search_restaurants call with q, deliveryOnly true, maxPrice equal to the cap and maxEta equal to the minutes shown. Exact arguments were captured locally. Hosted Chrome observed tool names via SSE and verified each returned dish against an independent PostgreSQL calculation using the private catalog, distance, fees and ETA.
+
+| Language and terms | Extra condition | Minutes | Delivered cap | Eligible rows | Shown | First delivered |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Hinglish rice / paratha | List first | 47 | ₹940 | 44 | 10 | ₹286 |
+| Hinglish idli / paneer | Peanut exclusion | 42 | ₹430 | 43 | 10 | ₹286 |
+| English dal / noodles | Spice corrected to medium | 44 | ₹480 | 22 | 10 | ₹286 |
+| Hindi paneer / rice | No order | 41 | ₹410 | 61 | 10 | ₹409 |
+| English vada / paratha | Soy exclusion | 39 | ₹460 | 24 | 10 | ₹343 |
+
+All 50 displayed choices matched, counting rows across journeys. Only the first journey continued with explicit cart instructions, producing quantities 1 → 2 → 1. All eight hosted turns completed via HTTP 200 SSE. Chrome cancels its reader after the terminal frame. A cloned response stream allowed complete inspection without changing the app. No console or request errors appeared in that monitored run.
+
+The same five cases passed locally with deterministic typed input and with voice-tagged transcript replay using live Gemini. Five model traces reported aligned searches in 1,524 / 5,065 / 2,883 / 1,083 / 1,086 ms. This is a small reconciled application sample. It measures neither independent raw-model accuracy nor new human audio.
+
+### M6C deployed retest
+
+Render reported 12cf1dc2458e04fa4e2788bfe763c2a65aeda202 live and /health returned that exact revision. Health and readiness returned 200. The CORS response named only the Vercel origin even on a foreign preflight, preventing a browser at that foreign origin from reading the response. Both missing and malformed credentials returned 401. With normal SDK callTool after listTools, all eight tools and the negative cases above passed, including another isolated ₹2,108 simulation with one order and final cancellation. The five Chrome cases and three cart turns passed again, including all 50 independent price and ETA checks. No additional audio claims.
+
+Release checks passed typecheck, lint, build, 137 unit, 242 integration, 63 security/server and 14 frontend tests. Browser run 46/47 timed out waiting for the desktop add button after reload. The unchanged full rerun passed 47/47 including desktop. Official sample evaluation passed 40/40 with zero reported violations. The four additional catalog evaluation suites passed. No credentials were detected by Gitleaks in scanned history, staged changes or collected acceptance logs.

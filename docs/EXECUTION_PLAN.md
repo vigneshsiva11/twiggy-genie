@@ -223,3 +223,16 @@ This is one successful session on one device. Recognition confidence varies. Ret
 M6B.8 final multilingual voice acceptance. Keep M6C and M7 gated. Use 6 Hinglish, 3 English and 3 Hindi catalog scenarios plus distinct ASR replays and focused real microphone checks. Reuse M6B.7A for the uninterrupted checkout.
 M6B.8 automated release verified e2ef6b5. Human English acceptance outstanding. Keep M6C and M7 on hold.
 M6B.8 independent timebox — English native virtual audio checkout passed. Hindi and mixed-language generated audio insufficient. Retain prior human Hinglish evidence and English human gap. Recommend M6C production MCP/security next, then M7, subject to approval. No implementation of either.
+
+## M6C production acceptance and M7 handoff
+
+M6B.8 accepted with the recorded speech limitations. M6C covers the deployed SDK, policy and checkout, real catalog journeys and release verification. See TEST_MATRIX.md and PROGRESS.md for evidence. M7 needs explicit approval.
+
+### M7 checklist for the owner
+
+1. Check the signed-in Round 2 dashboard immediately. The [event timeline](https://acciojob.com/aiopen) says December 27 for submission and walkthrough. The [rules](https://acciojob.com/aiopen/rules) say December 26, 11:59 PM IST. The project target is December 27, 11:59 PM IST. Verify the actual window and leave time for the walkthrough.
+2. Prepare the fields confirmed by the rules. Use [repository](https://github.com/vigneshsiva11/twiggy-genie), [live app](https://twiggy-genie-web-nine.vercel.app) and three lines describing the build. Check for track-specific fields on the actual form. Do not include credentials.
+3. Review README, ARCHITECTURE.md, docs/DEVELOPER_GUIDE.md and docs/TEST_MATRIX.md. Keep history intact. The supplied dataset README requires at least 25 sample intents end to end. Link the 40-case report and distinguish controlled cases from hidden tests.
+4. Prepare a short real-app demo showing filtering, price, cart correction, trusted preview, approval, tracking, cancellation and one safe refusal. Hide secrets and addresses. Verify whether the form asks for a video. The public rules separately describe a one-attempt 15–20 minute camera and microphone walkthrough covering design, failures, fixes and AI use.
+5. Include [MCP](https://twiggy-genie-api-o9nn.onrender.com/mcp) and the developer guide. Obtain a fresh token via POST /api/eval/token with city, diet, allergens and budget. Use it as an Authorization Bearer credential over Streamable HTTP. Keep it out of recordings and submission text.
+6. Recheck HTTPS, health, readiness, authenticated discovery, CI and frontend against the intended revision in a fresh session. Keep the live link available through January 31. The owner reviews and submits, retains the receipt and completes the official walkthrough.
