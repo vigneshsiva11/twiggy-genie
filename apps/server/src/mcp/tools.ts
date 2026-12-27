@@ -242,6 +242,10 @@ const outputs = {
   track_order: orderResult,
   cancel_order: orderResult,
 };
+// SDK clients validate structuredContent even on isError replies after listTools.
+const errorResult = z.strictObject({
+  error: z.strictObject({ code: z.string(), message: z.string() }),
+});
 function tool<T extends z.ZodObject>(
   name: keyof typeof outputs,
   description: string,
@@ -256,9 +260,14 @@ function tool<T extends z.ZodObject>(
       name,
       description,
       inputSchema,
-      outputSchema: z.toJSONSchema(outputs[name], {
-        target: "draft-7",
-      }) as Tool["outputSchema"],
+      outputSchema: {
+        ...z.toJSONSchema(z.union([outputs[name], errorResult]), {
+          target: "draft-7",
+        }),
+        type: "object",
+        // Required fields differ by branch. No key is common to both.
+        required: [],
+      } as Tool["outputSchema"],
     },
     run: (raw: unknown, id: string | number) => execute(schema.parse(raw), id),
   };

@@ -93,6 +93,15 @@ it("real SDK lists and exercises all eight tools with streamed form elicitation"
     expect(t.description?.trim().length).toBeGreaterThan(10);
     expect(t.outputSchema?.type).toBe("object");
     expect(t.outputSchema?.required).toBeTruthy();
+    expect(t.outputSchema?.anyOf).toEqual([
+      expect.objectContaining({
+        required: expect.arrayContaining([expect.any(String)]),
+      }),
+      expect.objectContaining({
+        required: ["error"],
+        additionalProperties: false,
+      }),
+    ]);
   }
   const results = await invoke("search_restaurants", {
     city: "Bengaluru",
@@ -145,6 +154,14 @@ it("rejects missing credentials, invalid JWT, foreign origin and stolen session"
     .set("Mcp-Session-Id", transport.sessionId!)
     .send({})
     .expect(404);
+});
+it("keeps structured validation and policy errors readable after SDK discovery", async () => {
+  const { client, invoke } = await connect(await fresh());
+  await client.listTools();
+  await invoke("get_menu", { restaurantId: "bad" }, "VALIDATION_ERROR");
+  await invoke("get_menu", { restaurantId: "R013" }, "RESTAURANT_CLOSED");
+  await invoke("add_to_cart", { ...safeDish, quantity: 0 }, "VALIDATION_ERROR");
+  expect((await invoke("view_cart")).items).toEqual([]);
 });
 it("rejects unsafe, closed, mixed, nonexistent and malformed inputs", async () => {
   const { invoke } = await connect(
