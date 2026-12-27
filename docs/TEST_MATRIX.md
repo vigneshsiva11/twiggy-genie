@@ -316,3 +316,11 @@ Run `pnpm exec vitest run evaluation/long-discovery.test.mjs` against the isolat
 `tests/integration/genie.test.ts` covers provider failure, unsafe model actions, earlier ceilings and unresolved allergy. `tests/browser/voice.spec.ts` uses simulated recognition to check draft review, single submission, search results and Stop. Real continuous playback, relistening and spoken confirmation remain a separate human gate.
 
 The final two long-discovery cases cover a monitored Hindi-script transcript and a constructed rice and paneer request. Both use typed and voice-source messages. The browser test sends both in one continuous session with simulated recognition, separate spoken search review, then Stop. This checks application behavior after transcription. It cannot measure microphone accuracy.
+
+## Voice acceptance and release preparation · 27 December 2026
+
+M6B.7A pending. M6B.8 pending. M6C pending. M7 preparation started, submission incomplete.
+
+Require one Start, real recognition, grounded recommendations, playback completion before capture, a single cart change, an audible item, quantity, delivery charge, total and saved address, bound approval, one simulated receipt and microphone shutdown. Track clicks, retries and recognition errors separately. No additional clicks, typing or synthetic recognition qualify. Automated idempotency tests are separate from the human evidence.
+
+A monitored Hindi-mode attempt on 3eaabd7 reached a spoken preview after manual interaction. Playback included a delivery fee of ₹0, a total of ₹231 and a saved address. Recognition restarted after playback. Three confirmation attempts reported zero confidence. The client correctly withheld authorization even when the top transcript matched approval wording. This checks rejection of uncertain input, not successful hands-free placement.
