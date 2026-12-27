@@ -48,7 +48,11 @@ jobs:
         run: pnpm test:web
       - name: Prepare isolated database
         run: |
-          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          set +x
+          jwt_key="$(openssl rand -hex 32)"
+          printf '::add-mask::%s\n' "$jwt_key"
+          printf 'JWT_SECRET=%s\n' "$jwt_key" >> "$GITHUB_ENV"
+          unset jwt_key
           DATABASE_URL="$TEST_DATABASE_URL" pnpm migrate
       - name: Synthetic integration (all except private archive integrity)
         id: integration
