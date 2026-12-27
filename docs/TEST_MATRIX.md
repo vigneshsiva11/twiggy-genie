@@ -373,3 +373,22 @@ A later human retry merged an approval word into the initial search and was reje
 ### English recognition between two foods
 
 The human retry produced “rice are noodles” and “milld”. The earlier build asked a generic question and a later rice-only correction returned no dishes. The regression uses the actual recognition text with two known foods around the conjunction. Repeated-letter repair is limited to spice preferences. A separate ambiguous “at” variant requires clarification and permits narrowing to one previously heard dish while retaining the vegetarian, 40-minute and ₹500 delivered constraints. Neither case can authorize a cart change. These extra cases measure recovery, not new independent microphone successes.
+## M6B.8 independent audio check — 27 December 2026
+
+Release under test was e2ef6b5 on Vercel and Render. Chrome used its native speech recognizer with generated PCM audio passed as a Web Audio MediaStreamTrack. English used Windows speech and the Hindi-script samples used eSpeak NG. Each trial had its own evaluation account. The monitor observed final speech events, actual synthesis start/end, automatic listening, authenticated message streams and the cart. No recognition confidence or checkout proof was supplied by the monitor. Separate browser replays simulated speech events and playback. No new human microphone result is claimed.
+
+| Request | Audio observation | Separate authenticated transcript result |
+| --- | --- | --- |
+| English vegetarian rice or noodles, 40 min, ₹500 delivered, no additions | Some clips lost noodles. A complete readback and a clear “Search now” reached two searches and ten results. | 29 eligible, ten shown, first ₹228 delivered |
+| Hinglish paneer or rice, exclude peanut, hot corrected to medium, 45 min, ₹500 | The synthetic voice lost the dish and allergy. The app held the incomplete draft. | 67 eligible, ten shown, first ₹231 |
+| Hindi paratha or idli, vegetarian, 40 min, ₹400, no order | The synthetic voice lost both choices and the ceiling. The app held the draft. | 14 eligible, ten shown, first ₹272 |
+
+Three typed journeys and three separate simulated recognition replays passed. With live Gemini enabled in the test application, English and Hindi aligned in 1,136 and 761 ms. The mixed-language output failed validation in 814 ms. Local evidence preserved both dishes, the peanut restriction, medium preference, price and ETA. All three application outcomes passed. These results measure different layers and must not be averaged into speech accuracy.
+
+In an English trial, “at the first one” required spoken clarification. “Yes” added one serving. “3D water” instead of “preview order” stopped at review. A separate isolated integration check rejected an old approval after dismissal, then required a new preview and returned one receipt on retry.
+
+A fresh English virtual-audio session completed on e2ef6b5. After Start there were zero clicks or keystrokes. Native recognition returned “show me vegetarian rice or noodles delivery within 40 minutes maximum 500 rupees including delivery do not add anything”, “search now”, “add first one”, “yes”, “preview order”, “yes”, “confirm”. The monitor generated the next audio turn after the corresponding spoken prompt. It allowed the final audio only after comparing the spoken item, quantity, delivery fee, payable amount and saved address to the live preview. Recognition confidence for “confirm” was 0.887. The request matched the pending confirmation and challenge. Two searches left the cart empty, one add put one Lemon Rice (Combo) in the cart, and one preview quoted ₹228 subtotal, ₹0 delivery and ₹228 payable. The trusted handler returned one simulated placement receipt. The cart cleared and the session went idle.
+
+Six synthesis start/end pairs preceded six automatic restarts (451, 572, 436, 548, 561 and 1,007 ms). No active synthesis overlapped a recognition start. This is generated audio evidence. The previous human Hinglish checkout remains separate. English human microphone acceptance remains unverified.
+
+Both generated Hindi attempts and both generated Hinglish attempts stopped at review without a submitted message. Generated “Stop” stopped the microphone. A silent track produced no submission and ended with the attention prompt. Browser regression coverage separately exercised pause, missing speech and conflicting approvals. The independent English audio checkout passed. Full multilingual audio acceptance remains partial.
