@@ -127,3 +127,5 @@ After each reply wait for Listening. For a single portion say “add the first o
 Chrome can start recognition even while Windows has the input muted. In Windows Settings → System → Sound → Input, check that the selected microphone is unmuted and that its meter moves while you speak. Check Chrome’s selected microphone at chrome://settings/content/microphone and allow the site to use it.
 
 When Chrome supplies interim words, the live draft appears above the composer and follows the latest words. These are provisional. An unfinished segment blocks sending the entire utterance, including any earlier final segments. Drafts clear on stop, cancellation or error. Browsers that provide only final results may remain blank until speech ends.
+
+When spoken review is enabled, a number in place of a dish before an alternative may trigger a question. Say the missing dish alone or say “only” followed by the recognized option. Check the readback before saying “send search”. Say “discard” to start over. No number is translated into a dish. The repair requires a fully parsed read-only request with a budget and an ETA. Unrecognized restrictions still require manual review.

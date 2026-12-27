@@ -1,3 +1,4 @@
+import { missingDish } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, VolumeX } from "lucide-react";
 
@@ -75,6 +76,7 @@ export function useVoice(
   firstDish?: string,
 ) {
   const [spokenReview, setSpokenReview] = useState(false);
+  const repair = useRef<ReturnType<typeof missingDish>>(undefined);
   const searchDraft = useRef<string | undefined>(undefined);
   const clarifyAdd = useRef<string | undefined>(undefined);
   const [recover, setRecover] = useState<{
@@ -83,6 +85,7 @@ export function useVoice(
     parts: Candidate[][];
   }>();
   function resetReview() {
+    repair.current = undefined;
     searchDraft.current = undefined;
     clarifyAdd.current = undefined;
     setRecover(undefined);
@@ -278,7 +281,12 @@ export function useVoice(
       let candidates: string[] = [];
       let captured: Candidate[][] = [];
       stopping.current = false;
-      if (longRequest && !armed.current && !searchDraft.current)
+      if (
+        longRequest &&
+        !armed.current &&
+        !searchDraft.current &&
+        !repair.current
+      )
         current.continuous = true;
       if (local) current.processLocally = true;
       const valid = () => mic.current === current;
@@ -369,6 +377,44 @@ export function useVoice(
             report("Microphone stopped.");
             return;
           }
+          const correction = repair.current;
+          if (correction) {
+            if (
+              previewRef.current ||
+              /^(?:discard|no|try again)[.!]?$/i.test(text)
+            ) {
+              resetReview();
+              speak(
+                "Nothing sent. Please repeat your request.",
+                playbackEpoch.current,
+              );
+              return;
+            }
+            const corrected = correction.correct(text);
+            if (
+              !corrected ||
+              lowConfidence ||
+              captured.length !== 1 ||
+              !captured[0].every(
+                (a) => correction.correct(a.transcript) === corrected,
+              )
+            ) {
+              speak(
+                "Nothing sent. " + correction.question + " Or say discard.",
+                playbackEpoch.current,
+              );
+              return;
+            }
+            repair.current = undefined;
+            searchDraft.current = corrected;
+            speak(
+              "Corrected search: " +
+                corrected +
+                ". Say send search if correct, or discard.",
+              playbackEpoch.current,
+            );
+            return;
+          }
           const search = searchDraft.current;
           if (search) {
             const send = /^(?:send search|search now)[.!]?$/i;
@@ -448,6 +494,15 @@ export function useVoice(
             pending.current = true;
             latestSend.current(text, bound);
             return;
+          }
+          if (spokenReview && automatic.current && !previewRef.current) {
+            const problem = missingDish(text);
+            if (problem) {
+              repair.current = problem;
+              setRecover({ text, versions: candidates, parts: captured });
+              speak(problem.question, playbackEpoch.current);
+              return;
+            }
           }
           // The same complete, read-only grammar runs again on the server.
           // A draft decision never carries an order binding.
@@ -580,7 +635,7 @@ export function useVoice(
           sessionRef.current === "running"
         ) {
           clearTimeout(quiet.current);
-          if (mealRead(text))
+          if (mealRead(text) || missingDish(text))
             quiet.current = setTimeout(() => {
               if (valid() && !stopping.current) stopRecording();
             }, 6000);
@@ -595,6 +650,7 @@ export function useVoice(
         if (
           !longRequest ||
           armed.current ||
+          repair.current ||
           searchDraft.current ||
           clarifyAdd.current ||
           /^(stop|pause|रुको|स्टॉप|bas karo)$/i.test(text)
@@ -623,7 +679,7 @@ export function useVoice(
       )
     ) {
       if (binding) failSession();
-      if (searchDraft.current) failSession();
+      if (searchDraft.current || repair.current) failSession();
       report("Review this reply on screen.");
       return;
     }

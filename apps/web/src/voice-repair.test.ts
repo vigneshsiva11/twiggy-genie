@@ -1,0 +1,39 @@
+import { expect, it } from "vitest";
+import { missingDish } from "./voice-repair";
+import { mealRead } from "../../../packages/contracts/src/meal-read";
+const raw =
+  "Mujhe dinner ke liye vegetarian 200 ya Idli chahie Jo 40 mins ke andar deliver ho sake total budget 490 delivery Ke Sath Hai mat karna";
+it("requires an explicit dish correction and preserves the complete read-only limits", () => {
+  const repair = missingDish(raw);
+  expect(repair?.question).toContain("200");
+  for (const response of [
+    "yes",
+    "confirm",
+    "add dosa",
+    "200",
+    "dosa?",
+    "send search",
+  ])
+    expect(repair?.correct(response)).toBeUndefined();
+  expect(mealRead(repair!.correct("Dosa")!)).toMatchObject({
+    action: "search",
+    query: "dosa",
+    alternateQuery: "idli",
+    diet: "veg",
+    filters: { maxEta: 40 },
+    budget: 490,
+    noAction: true,
+    includesFees: true,
+  });
+  expect(mealRead(repair!.correct("only idli")!)).toMatchObject({
+    query: "idli",
+    alternateQuery: undefined,
+    budget: 490,
+    noAction: true,
+  });
+  expect(
+    missingDish(raw.replace("200 ya Idli", "300 or paratha"))?.correct("rice"),
+  ).toContain("rice ya paratha");
+  expect(missingDish(raw + " place order")).toBeUndefined();
+  expect(missingDish(raw.replace("200", "₹200"))).toBeUndefined();
+});
