@@ -86,6 +86,7 @@ jobs:
           pnpm exec vitest run evaluation/catalog-voice.test.mjs
           pnpm exec vitest run evaluation/meal-read.test.mjs
           pnpm exec vitest run evaluation/long-discovery.test.mjs
+          pnpm exec vitest run evaluation/voice-acceptance.test.mjs --silent
       - name: Summarize verification coverage
         if: always()
         run: |

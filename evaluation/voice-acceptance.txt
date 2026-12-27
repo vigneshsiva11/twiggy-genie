@@ -1,0 +1,12 @@
+H1|rice,noodles|390|38|veg,medium|Aaj office mein late lunch hai, vegetarian rice ya noodles dikhao. Pehle spicy socha tha, actually medium spicy rakho. Delivery 38 minutes ke andar, maximum 390 rupees including delivery. Abhi cart mein add mat karna.
+H2|idli,vada|360|34|veg,peanut|कल की तरह आज भी ब्रेकफास्ट के लिए वेजिटेरियन इडली या वड़ा दिखाओ। पीनट्स अवॉइड करने हैं। डिलीवरी 34 मिनिट्स के अंदर और मैक्सिमम 360 रुपए इंक्लूडिंग डिलीवरी। अभी ऑर्डर मत करना।
+H3|dal,rice|470|44|veg|Thoda ghar jaisa vegetarian lunch chahiye, dal ya rice ke options batao. Delivery 44 mins ke andar chahiye, budget 470 delivery ke saath hai. Agar baad mein bolun toh cart update karna.
+H4|paneer,noodles|460|41|veg,soy|Friends ke liye vegetarian paneer ya noodles suggest karo. Soy avoid karna hai, 41 minutes ke andar delivery chahiye. Budget 520, sorry 460 rupees including delivery. Abhi order place mat karna.
+H5|paratha,rice|490|42|veg|Shaam ki shift se pehle veg paratha ya rice dikhao, 42 mins ke andar delivery aur total budget 490 delivery ke sath. Pehle list dikhao, baad mein quantity change karunga.
+H6|vada,paratha|345|36|veg|Mujhe subah ke liye vegetarian vada ya paratha se just karo, pehle options dikhao. Delivery 36 minutes ke andar, maximum 345 rupees including delivery. Agar baad mein bolun toh kat update karna.
+E1|paneer,dal|455|43|veg,mild|For a quiet dinner show me vegetarian paneer or dal. I usually like hot food but actually mild would suit me tonight. I need it within 43 minutes for a maximum of 455 rupees including delivery. Don't add anything.
+E2|rice|0|37|veg,peanut|I am looking for vegetarian rice for lunch I am alerji to peanuts and need delivery within 37 minutes show me the available options
+E3|idli,paratha|495|46|veg|Before the evening train, find vegetarian idli or paratha within 46 minutes. My absolute limit is 495 rupees including delivery. I might add one later, so just show me the options for now.
+D1|rice,paratha|410|39|veg,medium|दोपहर के खाने के लिए शाकाहारी चावल या पराठा दिखाओ। मुझे बहुत तीखा नहीं चाहिए, मध्यम तीखा चलेगा। डिलीवरी सहित अधिकतम 410 रुपये और 39 मिनट के अंदर चाहिए। अभी कुछ मत डालना।
+D2|idli,rice|325|31|jain|आज उपवास के बाद मेरे लिए जैन इडली या चावल के विकल्प बताओ। समय कम है इसलिए 31 मिनट के अंदर चाहिए। डिलीवरी सहित कुल बजट 325 रुपये है। अभी ऑर्डर मत करना।
+D3|paneer,vada|350|12|veg,peanut|बैठक शुरू होने वाली है। शाकाहारी पनीर या वड़ा दिखाओ। मूंगफली से एलर्जी है। केवल 12 मिनट के अंदर पहुंचने वाले विकल्प बताओ। डिलीवरी सहित अधिकतम 350 रुपये खर्च कर सकता हूं।

@@ -59,3 +59,42 @@ it("reviews only the remaining spoken dish after a dropped alternative", () => {
   ).not.toBe("search");
   expect(alternativeFrame("एस आईटी इंक्लूड डिलीवरी")).toBeUndefined();
 });
+
+it("honors a rejected hot preference when Hindi speech shortens the corrected modifier", () => {
+  const meal =
+    "दोपहर के खाने के लिए शाकाहारी चावल या पराठा दिखाओ मुझे बहुत तीखा नहीं चाहिए मध्य तीखा चलेगा डिलीवरी सहित अधिकतम 410 रुपए और 39 मिनट के अंदर चाहिए अभी कुछ मत डालना";
+  expect(alternativeFrame(meal)?.intent).toMatchObject({
+    preferences: { spice: "medium" },
+    budget: 410,
+    filters: { maxEta: 39 },
+    noAction: true,
+  });
+  expect(
+    alternativeFrame(meal.replace("मध्य", ""))?.intent.preferences?.spice,
+  ).not.toBe("hot");
+  expect(
+    alternativeFrame(
+      meal.replace("बहुत तीखा नहीं चाहिए मध्य तीखा", "मध्य प्रदेश का खाना"),
+    )?.intent.preferences?.spice,
+  ).toBeUndefined();
+});
+
+it("repairs dish conjunctions only in discovery and never interprets clock notation as a price", () => {
+  const meal =
+    "Show vegetarian rice ar dhal for dinner within 43 minutes maximum 455 including delivery. Don't add anything";
+  expect(alternativeFrame(meal)?.intent).toMatchObject({
+    query: "rice",
+    alternateQuery: "dal",
+    budget: 455,
+    noAction: true,
+  });
+  expect(
+    alternativeFrame(meal.replace("ar dhal", "ardhal"))?.intent.action,
+  ).toBe("search");
+  expect(alternativeFrame(meal.replace("455", "4:55"))?.intent.action).not.toBe(
+    "search",
+  );
+  expect(
+    alternativeFrame(meal.replace("ar dhal", "artist"))?.intent.action,
+  ).not.toBe("search");
+});

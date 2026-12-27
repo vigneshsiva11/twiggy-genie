@@ -44,7 +44,7 @@ for (const row of [
   "noodles नूडल्स",
   "poha पोहा",
   "curry करी",
-  "dal दाल",
+  "dal dhal daal दाल",
   "roti रोटी",
   "burger बर्गर",
   "pasta पास्ता",
@@ -126,6 +126,14 @@ export function matchesDish(candidate: string, expected: string) {
 export function alternativeFrame(text: string) {
   const w = normalizeSlots(text);
   if (w.length < 12 || !w.includes("show") || !w.includes("delivery")) return;
+  // Repair a misheard conjunction only between independently known foods
+  // in this read-only frame. Never split arbitrary words or numbers.
+  for (let i = 1; i < w.length; i++) {
+    if (!dishes.has(w[i - 1])) continue;
+    if (w[i] === "ar" && dishes.has(w[i + 1])) w[i] = "or";
+    else if (/^(?:ar|or)(?:dhal|daal|dal)$/.test(w[i]))
+      w.splice(i, 1, "or", "dal");
+  }
   const terms: string[] = [];
   let start = -1;
   for (const [i, word] of w.entries()) {
@@ -338,14 +346,32 @@ export function alternativeFrame(text: string) {
   const preference: Preferences = {};
   if (cuisine >= 0) preference.cuisine = w[cuisine] + " indian";
   if (has("chinese")) preference.cuisine = "chinese";
+  // Interpret the modifier with its spice word. A rejected intensity
+  // cannot turn into a positive hot preference when the noun repeats.
+  let rejectedHot = false;
   for (const [i, v] of w.entries()) {
-    if (v === "medium" || v === "mild") preference.spice = v;
+    const before = w[i - 1],
+      after = w[i + 1];
+    if (v === "medium" || v === "mild") {
+      if (
+        (before !== "not" || ["spicy", "mild", "medium"].includes(w[i - 2])) &&
+        after !== "not" &&
+        !(after === "spicy" && w[i + 2] === "not")
+      )
+        preference.spice = v;
+    }
+    if (v !== "spicy" || ["medium", "mild"].includes(before)) continue;
     if (
-      v === "spicy" &&
-      !["medium", "mild"].includes(w[i - 1]) &&
-      w[i + 1] !== "not" &&
-      w[i - 1] !== "not"
-    )
+      before === "not" ||
+      after === "not" ||
+      (["too", "very", "बहुत", "zyada"].includes(before) && w[i - 2] === "not")
+    ) {
+      rejectedHot = true;
+      if (preference.spice === "hot") delete preference.spice;
+    } else if (before === "मध्य") {
+      // ASR can shorten मध्यम. मध्य otherwise has unrelated meanings.
+      preference.spice = "medium";
+    } else if (!rejectedHot || ["actually", "instead"].includes(before))
       preference.spice = "hot";
   }
   if (range) preference.etaFrom = range.n;

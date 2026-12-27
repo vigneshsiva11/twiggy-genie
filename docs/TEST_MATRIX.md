@@ -340,3 +340,28 @@ The user confirmed the final Chrome run worked. Vercel served the verified e6a22
 4. One simulated placement receipt arrived, the cart cleared and the voice session returned to idle without restarting. Duplicate receipt replay is tested separately in tests/integration/genie.test.ts. The human session did not deliberately retry placement.
 
 This is one successful session on one device. Recognition confidence varies. Retain manual review, the existing confidence threshold, server binding and the separate extra spending approvals. No later milestone was executed.
+
+## M6B.8 — multilingual discovery and checkout boundaries
+
+Run `pnpm exec vitest run evaluation/voice-acceptance.test.mjs` on the dedicated private test catalog. [Spoken scenarios](../evaluation/voice-acceptance.txt) specify terms, maximum delivered price, ETA and restrictions before execution. [Independent checks](../evaluation/voice-oracle.mjs) compute eligibility and quotes from PostgreSQL for the Bengaluru evaluation address. Each search calls authenticated MCP `search_restaurants` once per term with `q`, `deliveryOnly: true`, `maxEta` and the listed ceiling as `maxPrice` when present. Server policy applies profile and session exclusions. The test checks every returned ID, ETA and delivered amount against the independent set. Rank and availability can change with catalog or address.
+
+| Case | Food and behavior | Minutes / ₹ ceiling | Eligible → shown | First delivered ₹ |
+| --- | --- | --- | --- | --- |
+| H1 | Rice or noodles, corrected to medium | 38 / 390 | 20 → 10 | 228 |
+| H2 | Hindi-script Hinglish idli or vada, exclude peanut | 34 / 360 | 8 → 8 | 286 |
+| H3 | Dal or rice, hypothetical edit | 44 / 470 | 43 → 10 | 341 |
+| H4 | Paneer or noodles, exclude soy, ceiling corrected from 520 | 41 / 460 | 28 → 10 | 409 |
+| H5 | Paratha or rice, quantity correction | 42 / 490 | 40 → 10 | 272 |
+| H6 | Vada or paratha, recognition noise and conditional cart edit | 36 / 345 | 18 → 10 | 286 |
+| E1 | Paneer or dal, mild correction | 43 / 455 | 50 → 10 | 409 |
+| E2 | Rice, ambiguous allergy then peanut clarification | 37 / none requested | 15 → 10 | 341 |
+| E3 | Idli or paratha, bound approval and replay | 46 / 495 | 20 → 10 | 343 |
+| D1 | Hindi rice or paratha, medium after rejecting hot | 39 / 410 | 30 → 10 | 409 |
+| D2 | Hindi Jain idli or rice | 31 / 325 | 6 → 6 | 272 |
+| D3 | Hindi paneer or vada without peanut | 12 / 350 | 0 → 0 | — |
+
+All discovery turns left carts empty. E2 made no call until clarification. H5 blocked two portions at ₹544 until the test explicitly raised the limit to ₹600 through the authenticated budget endpoint, then returned to one. E3 used simulated voice metadata. Replaying the confirmation returned the same receipt and one database order. This is separate from the earlier uninterrupted human checkout.
+
+The live model sample before recognition repairs had 11 successful provider responses (876–4158 ms). Ten agreed with both dish terms. H5 retained locally verified terms. E2 used the allergy guard. All twelve application outcomes passed after reconciliation. This measures one sample of model assistance. The private CI run uses deterministic execution.
+
+Hosted Chrome with simulated recognition checked readback and listening restarts. E2 needed a separate reviewed draft and follow-up. Human Hinglish returned ten results and resumed listening. English recognition produced a clock-shaped price, then merged the conjunction with dhal. Hindi recognition shortened the word for medium and the original response incorrectly preferred hot. Three additional replay inputs cover the merged and separated English terms and the Hindi modifier. They do not increase the human sample. A clock-shaped price still requires explicit correction of the full draft. Never infer a rupee amount from it.
