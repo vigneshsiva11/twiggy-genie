@@ -6,6 +6,7 @@ interface Recognition {
   onspeechend?: () => void;
   lang: string;
   continuous?: boolean;
+  interimResults?: boolean;
   maxAlternatives?: number;
   processLocally?: boolean;
   onsoundstart?: () => void;
@@ -40,7 +41,7 @@ function failure(error: string) {
     case "language-not-supported":
       return "This language isn’t available in the selected mode. Switch language or type.";
     case "no-speech":
-      return "No speech detected. Check your microphone and try again or type.";
+      return "No speech detected. Check your microphone mute key and the input selected in Chrome, then try again.";
     case "audio-capture":
       return "No microphone available. Check your input device or type.";
     case "aborted":
@@ -95,6 +96,12 @@ export function useVoice(
   const audio = useRef<SpeechSynthesisUtterance | null>(null);
   const [language, choose] = useState("en-IN");
   const [longRequest, setLongRequest] = useState(false);
+  const [liveText, setLiveText] = useState("");
+  const liveBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = liveBox.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [liveText]);
   const [phase, change] = useState("");
   const [notice, report] = useState("");
   const [uncertain, flag] = useState(false);
@@ -198,6 +205,7 @@ export function useVoice(
     play(false);
   }
   function discard() {
+    setLiveText("");
     const current = mic.current;
     clearTimeout(quiet.current);
     mic.current = null;
@@ -265,6 +273,7 @@ export function useVoice(
       const current = new EngineClass();
       mic.current = current;
       current.lang = language;
+      current.interimResults = true;
       if ("maxAlternatives" in current) current.maxAlternatives = 3;
       let candidates: string[] = [];
       let captured: Candidate[][] = [];
@@ -332,6 +341,7 @@ export function useVoice(
         if (!valid()) return;
         clearTimeout(quiet.current);
         mic.current = null;
+        setLiveText("");
         change("");
         if (!text) {
           if (retryEmpty()) return;
@@ -518,8 +528,21 @@ export function useVoice(
       current.onend = finish;
       current.onresult = ({ results }) => {
         if (!valid()) return;
-        const finals = Array.from(results).filter((r) => r.isFinal !== false);
-        if (!finals.length) return;
+        const finals = Array.from(results);
+        // Chrome sends cumulative snapshots. Display tentative words, but never
+        // submit a partial prefix while a correction or negation is unfinished.
+        setLiveText(
+          finals
+            .map((r) => r[0]?.transcript.trim())
+            .filter(Boolean)
+            .join(" "),
+        );
+        if (!finals.length || finals.some((r) => r.isFinal === false)) {
+          text = "";
+          clearTimeout(quiet.current);
+          if (finals.length) heardSound = true;
+          return;
+        }
         captured = finals.map((r) =>
           Array.from(r, (a) => ({
             transcript: a.transcript.trim(),
@@ -1046,12 +1069,28 @@ export function useVoice(
             Browser speech may use online services.
           </small>
         )}
+        {recording && liveText && (
+          <div
+            className="live-transcript"
+            ref={liveBox}
+            aria-label="Live transcript"
+            role="region"
+            aria-live="off"
+          >
+            <strong>Hearing you · </strong>
+            {liveText}
+          </div>
+        )}
         <small role="status">
-          {longRequest && phase === "Listening…"
-            ? "Listening… Press Stop when finished."
-            : phase ||
-              notice ||
-              (blocked && enabled ? "Waiting for Genie…" : "")}
+          {recording && liveText
+            ? "Live draft · words may change"
+            : longRequest && phase === "Listening…"
+              ? spokenReview && session === "running"
+                ? "Speak, then pause for review."
+                : "Listening… Press Stop when finished."
+              : phase ||
+                notice ||
+                (blocked && enabled ? "Waiting for Genie…" : "")}
         </small>
       </div>
     );

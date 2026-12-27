@@ -1278,3 +1278,15 @@ dialog[open] {
     align-content: flex-start;
   }
 }
+.live-transcript {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 4.5em;
+  line-height: 1.45;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: #154535;
+  background: #edf6ef;
+  padding: 6px 10px;
+  border-radius: 10px;
+}

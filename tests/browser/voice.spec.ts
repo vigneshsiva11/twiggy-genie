@@ -19,6 +19,7 @@ async function open(page: Page, supported = true, evaluation = false) {
       }
       lang = "";
       continuous = false;
+      interimResults = false;
       onend!: () => void;
       onstart!: () => void;
       onresult!: (e: unknown) => void;
@@ -28,6 +29,22 @@ async function open(page: Page, supported = true, evaluation = false) {
         document.body.dataset.starts = String(
           Number(document.body.dataset.starts ?? 0) + 1,
         );
+        if (document.body.dataset.liveTest && this.interimResults) {
+          this.onstart();
+          const output = (text: string, isFinal: boolean) =>
+            this.onresult({
+              results: [
+                Object.assign([{ transcript: text, confidence: 0.99 }], {
+                  isFinal,
+                }),
+              ],
+            });
+          output("add the first one", false);
+          document.addEventListener("revise", () => output("show dosa", true), {
+            once: true,
+          });
+          return;
+        }
         if (document.body.dataset.queue) {
           const queue = JSON.parse(document.body.dataset.queue) as string[];
           const next = queue.shift();
@@ -731,3 +748,28 @@ for (const long of [false, true])
       );
     },
   );
+test("live words are visible before final recognition and cannot send a tentative cart command", async ({
+  page,
+}) => {
+  const button = await open(page, true, true);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/messages") && r.method() === "POST")
+      sent.push(r.postDataJSON().text);
+  });
+  await button("Voice settings").click();
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.evaluate(() => {
+    document.body.dataset.liveTest = "true";
+  });
+  await button("Start continuous voice").click();
+  const live = page.getByRole("region", { name: "Live transcript" });
+  await expect(live).toContainText("add the first one");
+  await expect(live).toBeInViewport({ ratio: 1 });
+  await expect(button("Stop session")).toBeInViewport();
+  expect(sent).toEqual([]);
+  await page.evaluate(() => document.dispatchEvent(new Event("revise")));
+  await expect(live).toHaveCount(0);
+  await expect.poll(() => sent).toEqual(["show dosa"]);
+  await button("Stop session").click();
+});
