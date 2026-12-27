@@ -113,6 +113,7 @@ async function discover(ctx: Context) {
       z.object({
         name: z.string().optional(),
         city: city.optional(),
+        cuisine: z.string().optional(),
         dishes: z.array(dish),
       }),
     )
@@ -121,6 +122,7 @@ async function discover(ctx: Context) {
     group.dishes.map((item) => ({
       ...item,
       restaurant_name: group.name,
+      cuisine: group.cuisine,
       city: group.city,
     })),
   );
@@ -156,11 +158,29 @@ async function discover(ctx: Context) {
     relevant.sort(
       (a, b) => (a.eta_minutes ?? Infinity) - (b.eta_minutes ?? Infinity),
     );
+  rank(relevant, intent);
   state.candidates = relevant.slice(0, 10);
   state.query = q;
   delete state.focus;
   delete state.replacementFor;
   return state.candidates;
+}
+function rank(
+  items: (Dish & { cuisine?: string })[],
+  intent: Context["intent"],
+) {
+  const pref = intent.preferences;
+  if (!pref) return;
+  const score = (d: Dish & { cuisine?: string }) => {
+    const cuisine =
+      pref.cuisine && d.cuisine?.toLowerCase() !== pref.cuisine ? 10 : 0;
+    const spice = pref.spice
+      ? Math.abs(d.spice_level - { mild: 1, medium: 2, hot: 4 }[pref.spice])
+      : 0;
+    const speed = intent.preferFast ? (d.eta_minutes ?? 240) / 100 : 0;
+    return cuisine + spice + speed;
+  };
+  items.sort((a, b) => score(a) - score(b));
 }
 async function search(ctx: Context) {
   const group =
@@ -189,6 +209,7 @@ async function search(ctx: Context) {
     const merged = choices
       .flatMap((item, i) => [item, ...other.slice(i, i + 1)])
       .concat(other.slice(choices.length));
+    rank(merged, ctx.intent);
     choices = ctx.state.candidates = [
       ...new Map(merged.map((d) => [d.id, d])).values(),
     ].slice(0, 10);
@@ -302,6 +323,11 @@ async function search(ctx: Context) {
     f?.maxEta && "≤" + f.maxEta + " min",
     ctx.state.budget && "≤₹" + ctx.state.budget,
   ].filter(Boolean);
+  const preference = ctx.intent.preferences;
+  if (preference?.spice) limits.push("prefer " + preference.spice + " spice");
+  if (preference?.cuisine) limits.push("prefer " + preference.cuisine);
+  if (preference?.etaFrom)
+    limits.push("prefer " + preference.etaFrom + "–" + f?.maxEta + " min");
   const restrictions = [
     ctx.intent.diet,
     ...(ctx.intent.allergens ?? []).map(
@@ -628,6 +654,21 @@ async function preview(ctx: Context) {
 export async function orchestrate(ctx: Context): Promise<void> {
   const { intent, state } = ctx;
   state.language = intent.language;
+  const missing = intent.uncertainFields?.[0];
+  if (intent.action === "clarify" && missing && missing !== "allergen") {
+    const prompts = {
+      dish: "Which dishes should I include or exclude?",
+      budget: "What is the maximum total in rupees?",
+      eta: "How many minutes can delivery take?",
+      diet: "Which diet should I apply?",
+      fees: "Does the budget include delivery?",
+      action: "Should I only show options or change your cart?",
+      quantity: "How many portions?",
+      reference: "Which earlier option do you mean?",
+    };
+    ctx.emit({ type: "clarification_required", text: prompts[missing] });
+    return;
+  }
   if (intent.reviewDiscovery) {
     ctx.emit({
       type: "clarification_required",
@@ -638,7 +679,9 @@ export async function orchestrate(ctx: Context): Promise<void> {
             ? "Kaunsi dish chahiye? Draft mein dish ka naam theek karke poori request bhejein. Cart mein kuch nahi badla."
             : intent.reviewDiscovery === "allergy"
               ? "Kis ingredient se allergy hai? Dish aur allergy ka naam check karke poori request dobara bhejein. Cart mein kuch nahi badla."
-              : "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein.",
+              : ctx.voice
+                ? "Dish, allergy ya budget clear nahi hua. Voice draft mein dish, allergy, delivery ke saath budget aur time limit check karke dobara bhejein."
+                : "Kaunsi dish aur delivery limits chahiye?",
     });
     return;
   }

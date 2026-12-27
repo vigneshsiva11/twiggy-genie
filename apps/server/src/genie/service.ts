@@ -1,3 +1,4 @@
+import { catalogTerm } from "../../../../packages/contracts/src/alternative-frame.js";
 import { Failure, allergen } from "../../../../packages/contracts/src/index.js";
 import {
   tighten,
@@ -31,6 +32,7 @@ async function respond(
   checkpoint: ReturnType<typeof checkpointFor>,
   emit: (event: Event) => void,
   metrics: Metrics,
+  trace: (event: Record<string, unknown>) => void,
 ) {
   signal.throwIfAborted();
   // Preserve uncertainty across turns, including provider errors. Never send
@@ -176,6 +178,7 @@ async function respond(
         signal,
         metrics,
         message.source === "voice",
+        trace,
       ));
   } catch (error) {
     if (
@@ -187,6 +190,14 @@ async function respond(
       return askAllergy();
     throw error;
   }
+  trace({
+    stage: "reconciled",
+    action: intent.action,
+    noAction: intent.noAction,
+    cap: intent.budget,
+    maxEta: intent.filters?.maxEta,
+    missing: intent.uncertainFields,
+  });
   if (intent.uncertainFields?.includes("allergen")) {
     if (intent.allergens?.length)
       await tighten(actor, { allergens: intent.allergens });
@@ -261,6 +272,7 @@ async function respond(
   const tools = await connectTools(actor, signal, checkpoint);
   try {
     await orchestrate({
+      voice: message.source === "voice",
       intent,
       state,
       text: message.text,
@@ -312,6 +324,19 @@ async function respond(
       tool: async (name, args) => {
         signal.throwIfAborted();
         metrics.tool_count++;
+        const q = catalogTerm(args.q);
+        trace({
+          stage: "tool",
+          name,
+          ...(name === "search_restaurants"
+            ? {
+                q,
+                maxEta: args.maxEta,
+                maxPrice: args.maxPrice,
+                deliveryOnly: args.deliveryOnly,
+              }
+            : {}),
+        });
         emit({ type: "tool_started", data: { name } });
         const start = Date.now();
         const result = await tools.call(name, args);
@@ -334,6 +359,19 @@ export async function runTurn(
   signal: AbortSignal,
   send: (event: Event) => void,
 ) {
+  const trace = (event: Record<string, unknown>) => {
+    if (
+      process.env.NODE_ENV === "production" ||
+      process.env.GENIE_TRACE === "1"
+    )
+      console.info(
+        JSON.stringify({
+          event: "genie_turn",
+          correlation: message.messageId,
+          ...event,
+        }),
+      );
+  };
   const started = Date.now();
   const metrics = { duration_ms: 0, tokens: 0, tool_count: 0 };
   const reservation = await reserve(actor, id, message);
@@ -342,6 +380,19 @@ export async function runTurn(
     return;
   }
   const state = reservation.state;
+  trace({
+    stage: "input",
+    source: message.source ?? "typed",
+    length: message.text.normalize("NFKC").length,
+    priorLimit: state.budget,
+    pending: !!state.pending,
+    suspended: !!state.pendingDiscovery,
+    blocked: !!state.unresolvedAllergy,
+    priorEta: state.filters?.maxEta,
+    confidence: "not_transmitted",
+    model: process.env.GEMINI_MODEL?.match(/^gemini-[a-z0-9.-]{1,40}$/)?.[0],
+    deadlineMs: 20000,
+  });
   const events: Event[] = [];
   let streamed = 0;
   function emit(input: Event) {
@@ -365,6 +416,7 @@ export async function runTurn(
       checkpointFor(actor, id, message.messageId, state),
       emit,
       metrics,
+      trace,
     );
   } catch (error) {
     delete state.pending;
@@ -392,6 +444,11 @@ export async function runTurn(
     events,
     metrics,
   );
+  trace({
+    stage: "complete",
+    classification: committed.at(-1)?.type,
+    ...metrics,
+  });
   for (const event of committed.slice(committed === events ? streamed : 1))
     send(event);
 }

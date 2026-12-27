@@ -31,6 +31,13 @@ export const uncertainty = z.enum([
   "reference",
 ]);
 export const intentSchema = z.strictObject({
+  preferences: z
+    .strictObject({
+      spice: z.enum(["mild", "medium", "hot"]).optional(),
+      cuisine: z.string().max(40).optional(),
+      etaFrom: z.int().positive().optional(),
+    })
+    .optional(),
   uncertainFields: z.array(uncertainty).max(9).optional(),
   noAction: z.boolean().optional(),
   preferFast: z.boolean().optional(),
@@ -168,6 +175,7 @@ export const eventSchema = z.strictObject({
 });
 export type Event = z.infer<typeof eventSchema>;
 export type Context = {
+  voice?: boolean;
   addressRequired?: boolean;
   text: string;
   state: State;

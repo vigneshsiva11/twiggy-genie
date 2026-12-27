@@ -1,3 +1,4 @@
+import { reviewedAlternative } from "../../../packages/contracts/src/alternative-frame";
 import { compoundDiscovery } from "../../../packages/contracts/src/compound-discovery";
 import { directSearch, voiceRepair, supportedSearch } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
@@ -525,11 +526,12 @@ export function useVoice(
               return;
             }
           }
-          const proposal = supportedSearch(text);
+          const alternative = reviewedAlternative(text);
+          const proposal = supportedSearch(text) ?? alternative;
           // The same complete, read-only grammar runs again on the server.
           // A draft decision never carries an order binding.
           if (
-            (spokenReview || compoundDiscovery(text)) &&
+            (spokenReview || compoundDiscovery(text) || alternative) &&
             automatic.current &&
             !previewRef.current &&
             proposal
@@ -660,6 +662,7 @@ export function useVoice(
             (spokenReview
               ? supportedSearch(text)
               : directSearch(text) || compoundDiscovery(text)) ||
+            reviewedAlternative(text) ||
             voiceRepair(text)
           )
             quiet.current = setTimeout(() => {

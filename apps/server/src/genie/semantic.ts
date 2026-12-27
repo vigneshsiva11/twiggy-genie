@@ -1,3 +1,4 @@
+import { alternativeFrame, resolveAlternative } from "./alternative-frame.js";
 import { compoundDiscovery } from "../../../../packages/contracts/src/compound-discovery.js";
 import { Failure } from "../../../../packages/contracts/src/index.js";
 import {
@@ -41,12 +42,69 @@ export async function interpret(
   signal: AbortSignal,
   metrics: { tokens: number },
   voice: boolean,
+  trace: (event: Record<string, unknown>) => void = () => {},
 ): Promise<Intent> {
   const read = mealRead(text);
-  if (read) return intentSchema.parse(read);
+  if (read) {
+    trace({ stage: "route", route: "complete_meal" });
+    return intentSchema.parse(read);
+  }
   // service.ts blocks prior unresolved allergies before interpretation and marks
   // new mentions pending until the independently extracted exclusion is applied.
   const evidence = compoundDiscovery(text);
+  const frame = !evidence ? alternativeFrame(text) : undefined;
+  if (frame) {
+    const grounded = intentSchema.parse(frame.intent);
+    trace({
+      stage: "semantic",
+      route: "alternatives",
+      ...frame.audit,
+      action: grounded.action,
+      dishes: [grounded.query, grounded.alternateQuery],
+      eta: grounded.filters?.maxEta,
+      cap: grounded.budget,
+      soft: grounded.preferredPrice,
+      fees: grounded.includesFees,
+      preferences: grounded.preferences,
+      exclusions: grounded.allergens?.length ?? 0,
+      dietPresent: !!grounded.diet,
+      uncertain: grounded.uncertainFields,
+    });
+    if (grounded.action !== "search") return grounded;
+    if (state.awaitingAdd || state.replacementFor)
+      return {
+        action: "clarify",
+        language: grounded.language,
+        uncertainFields: ["reference"],
+      };
+    let model: Intent | undefined;
+    if (process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL) {
+      const start = Date.now();
+      try {
+        const reply = await interpretGemini(text, state, signal);
+        model = reply.intent;
+        metrics.tokens = reply.tokens;
+        trace({
+          stage: "model",
+          status: "ok",
+          action: model.action,
+          aligned:
+            model.query === grounded.query &&
+            model.alternateQuery === grounded.alternateQuery,
+          ms: Date.now() - start,
+        });
+      } catch (error) {
+        if (
+          signal.aborted ||
+          !(error instanceof Failure) ||
+          error.code === "PRIVATE_INPUT"
+        )
+          throw error;
+        trace({ stage: "model", status: error.code, ms: Date.now() - start });
+      }
+    } else trace({ stage: "model", status: "unconfigured" });
+    return resolveAlternative(grounded, model);
+  }
   const local: Intent | undefined = evidence ?? parseMessage(text);
   const fallback: Intent = evidence
     ? reconcileCompound(evidence, undefined, state)
@@ -64,6 +122,13 @@ export async function interpret(
       !!local?.reviewDiscovery ||
       !!local?.uncertainFields?.length);
   const incomplete = !local || needsDiscoveryInterpretation(text, local);
+  trace({
+    stage: "route",
+    route: evidence ? "compound" : complex || incomplete ? "semantic" : "local",
+    complex,
+    incomplete,
+    action: local?.action,
+  });
   if (!complex && !incomplete) return intentSchema.parse(fallback);
   const safeFallback: Intent =
     incomplete && !evidence

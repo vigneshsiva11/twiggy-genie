@@ -308,3 +308,9 @@ The trusted main private-catalog step runs `pnpm exec vitest run evaluation/meal
 
 A local four-case Gemini check using gemini-3.5-flash-lite returned four responses in each of two runs. Two initial responses omitted dish terms and added unrequested spice filters. After prompt refinement three matched exactly and one omitted the no-action flag. Server reconciliation retained the grounded restrictions in all four final cases. This small sample does not establish general model accuracy.
 Three more recognition variants bring compound coverage to 24 cases and 48 authenticated submissions. The permission prohibition and redundant suggestion verb tolerate bounded recognition errors only within read-only discovery. An unclear diet must be supplied explicitly before draft review. Browser tests check rejection of a stray confirmation and verify that tab reload retains the long recording preference without restarting the mic.
+
+### M6B.7 alternate-dish discovery
+
+Run `pnpm exec vitest run evaluation/long-discovery.test.mjs` against the isolated private test database. Trusted main runs this after the authorized import. The first two rows reproduce reported failures. The remaining 50 cover English, Roman Hinglish and Hindi. Expected terms, price, time and restrictions are specified in `evaluation/long-discovery.txt`. Each row runs with typed and voice source, plus two history replays. Check actual MCP calls, delivered prices, eligible dish IDs, no-match validity against independent database calculations, clarification specificity and unchanged carts. No voice-source replay counts as microphone acceptance.
+
+`tests/integration/genie.test.ts` covers provider failure, unsafe model actions, earlier ceilings and unresolved allergy. `tests/browser/voice.spec.ts` uses simulated recognition to check draft review, single submission, search results and Stop. Real continuous playback, relistening and spoken confirmation remain a separate human gate.

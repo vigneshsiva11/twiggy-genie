@@ -1,0 +1,52 @@
+hi|paneer curry,paratha|550|45|medium,north|Mujhe kuch spicy North Indian khana khane ka mann hai, shayad paneer curry ya paratha. Actually, bahut zyada spicy nahi, medium spicy chalega. Delivery 45 minutes ke andar chahiye aur maximum 550 rupees including delivery spend kar sakta hoon. Pehle options batao, phir main decide karunga.
+hi|paneer,rice|500|40|veg,peanut,fast,range|Dekho, mujhe aaj dinner ke liye kuch tasty vegetarian khana order karna hai, lekin pehle options dekhna chahta hoon. Paneer ya rice-based dish chalegi. Mujhe peanuts avoid karne hain, aur delivery bhi jaldi chahiye, preferably 30 se 40 minutes ke andar. Total bill delivery charges mila ke 500 rupees ke andar hona chahiye. Agar koi option match nahi hota toh clearly bata dena, lekin meri permission ke bina cart mein kuch add ya order place mat karna.
+en|paneer,paratha|480|38|veg,medium|For dinner I'd like a vegetarian paneer or paratha, fairly spicy at first I thought, actually medium spice please. Show choices within 38 minutes, maximum 480 rupees including delivery. Don't order.
+en|idli,vada|375|33|veg,peanut|Find vegetarian idli or vada for breakfast, I must avoid peanuts. Get it here within 33 minutes for at most ₹375 including delivery, just show me the choices.
+en|rice,pulao|425|44|jain|I'm looking for Jain rice or pulao for lunch. Please suggest options in 44 minutes or less with a total budget of ₹425 including delivery. I'll decide later.
+en|wrap,sandwich|350|31|mild|Please compare a wrap or sandwich for a light lunch, mild spice. Budget 350 including delivery and within 31 minutes. Do not add anything to my cart.
+en|paratha,rice|610|55|veg,north|I'd prefer North Indian vegetarian food. Show paratha or rice with delivery within 55 minutes, maximum ₹610 including delivery charges, no checkout please.
+en|dosa,idli|320|29|south,veg|I'd like South Indian breakfast today, show vegetarian dosa or idli under 320 rupees including delivery within 29 minutes. I might add one later.
+en|biryani,pulao|530|48|medium|Find me biryani or pulao. I said mild but actually medium spice sounds better, budget ₹530 including delivery, arrive within 48 minutes. Just browsing.
+en|noodles,rice|410|41|soy|Could you suggest noodles or rice for lunch? Avoid soy, budget 410 including delivery, ETA within 41 minutes and please don't place an order.
+en|pizza,sandwich|390|35|veg|For my lunch break I need vegetarian pizza or a sandwich. Show me options in 35 minutes or less. Total budget ₹390 including delivery, don't add anything.
+en|paneer,dosa|485|42|veg,peanut|Please suggest vegetarian paneer or dosa within 42 minutes. I have a peanut allergy, and can spend at most ₹485 including delivery. I'll order later.
+en|rice,idli|300|24|veg|Please show vegetarian rice or idli within 24 minutes. Budget 420, actually 300 including delivery. I will choose afterwards, do not order.
+en|paratha,paneer|570|39|fast|Suggest paratha or paneer under ₹570 including delivery. I need it within 39 minutes, faster is better. If I choose later I'll add it myself.
+en|vada,dosa|220|12|veg|Please find vegetarian vada or dosa near me, even if chances are slim. Within 12 minutes and at most ₹220 including delivery, no cart changes.
+en|wrap,rice|440|46|jain|Show Jain wrap or rice options. I have time for 46 minutes at most, including delivery I can spend at most 440 rupees. I'll decide after seeing them.
+en|paneer,paratha|500|45|allergy?|I have an allergy but forgot to mention the ingredient. Show paneer or paratha for dinner within 45 minutes and a budget of 500 including delivery.
+en|rice,paneer|450|35|veg,soft|Show vegetarian rice or paneer. Around 450 rupees including delivery would be nice, within 35 minutes. I might change my mind later.
+en|dosa,idli|400|40|veg,history|Show vegetarian dosa or idli instead of the earlier choices. Keep delivery within 40 minutes with a total budget of 400 including delivery. Don't add it.
+hi|paneer,paratha|520|43|veg,medium|Aaj dinner ke liye tasty vegetarian paneer ya paratha ka mann hai. Teekha socha tha lekin medium spicy chalega. 43 minutes ke andar delivery, maximum 520 rupaye including delivery. Options batao.
+hi|rice,idli|350|30|veg,peanut|Dekho lunch mein veg rice ya idli chahiye, peanuts avoid karne hain. Delivery charges mila ke 350 rupees ke andar, 30 mins ke andar bhej sakte ho toh options dikhao. Cart mein mat daalna.
+hi|sandwich,wrap|405|37|mild|Mera lunch break chhota hai, sandwich ya wrap dikhao. Spicy nahi, mild spice rakho. Budget 405 delivery ke sath, 37 minutes ke andar. Baad mein add karunga.
+hi|paratha,pulao|490|49|jain,north|North Indian pasand hai, Jain paratha ya pulao ke options batao. Maximum 490 rupees delivery ke saath aur 49 minutes ke andar. Pehle dekhunga phir decide karunga.
+hi|dosa,vada|310|32|south,veg|Mujhe South Indian vegetarian breakfast ke options dekhna hai, dosa ya vada. Total bill delivery charges mila ke 310 rupaye ke andar hona chahiye. 32 mins ke andar, please order mat karna.
+hi|idli,rice|380|39|veg,fast|Aaj thoda halka veg khana chahiye, idli ya rice-based dish. Jaldi delivery 39 minutes ke andar, budget 380 including delivery. Bas options batao.
+hi|biryani,rice|500|40|veg,range,fast|Dekhna veg biryani ya rice mil sakta hai kya, delivery jaldi preferably 30 se 40 minutes ke andar. Total bill delivery mila ke 500 rupees ke andar. Sirf options batao.
+hi|paneer,wrap|550|47|veg,peanut|Mujhe paneer ya wrap ka vegetarian option suggest karo, peanuts se allergy hai. Total budget 550 rupees including delivery aur 47 mins ke andar aana chahiye. Abhi add mat karna.
+hi|rice,paratha|360|35|veg|Mujhe vegetarian rice ya paratha batao. Budget 460, sorry 360 delivery ke saath hai. 35 minutes ke andar chahiye, baad mein quantity change karunga.
+hi|noodles,rice|470|46|soy|Dinner mein noodles ya rice ke options batao. Soy avoid karna hai, maximum ₹470 delivery ke saath aur 46 mins ke andar. Abhi order place mat karna.
+hi|dosa,paneer|410|42|medium|Pehle spicy socha tha ab medium spicy hi sahi. Dosa ya paneer chahiye, 42 minutes ke andar aur maximum 410 including delivery. Options dikhao phir decide karunga.
+hi|vada,idli|260|15|veg|Veg vada ya idli ka option dekhna hai. 15 mins ke andar aur maximum 260 rupees including delivery. Agar nahi milta toh bata dena, cart mein add mat karna.
+hi|pulao,rice|450|38|jain|Kuch Jain pulao ya rice options batao, delivery mila ke budget 450 hai. 38 minutes ke andar ho toh achha. Baad mein main select karunga.
+hi|paneer,paratha|550|44|veg,history|Purane suggestions ki jagah ab vegetarian paneer ya paratha dikhao. Maximum 550 delivery ke sath hai, 44 minutes ke andar, abhi order nahi karna.
+hi|wrap,sandwich|410|33|allergy?|Mujhe allergy hai, ingredient baad mein bataunga. Wrap ya sandwich dikhao, 33 minutes ke andar aur budget 410 including delivery. Abhi add mat karna.
+hi|paratha,rice|480|45|veg,north|Mujhe vegetarian North Indian paratha ya rice ke options batao. Delivery charges mila ke maximum 480 rupaye, 45 minutes ke andar. Agar baad mein bolun toh cart update karna.
+hi|idli,dosa|350|33|veg,soft|Lunch ke liye vegetarian idli ya dosa dikhao, lagbhag 350 rupaye including delivery, 33 minutes ke andar. Pehle dekhne do.
+hi|paneer,paratha|500|40|veg|मुझे रात के लिए शाकाहारी पनीर या पराठा दिखाओ। डिलीवरी सहित अधिकतम ५०० रुपये और ४० मिनट के अंदर। अभी ऑर्डर मत करना।
+hi|idli,vada|340|32|veg,peanut|सुबह के लिए शाकाहारी इडली या वड़ा के विकल्प बताओ। मूंगफली से एलर्जी है। डिलीवरी सहित बजट 340 रुपये और 32 मिनट के अंदर चाहिए।
+hi|rice,pulao|390|34|jain|आज दोपहर जैन चावल या पुलाव दिखाओ। 34 मिनट में आ जाए और डिलीवरी सहित कुल बजट 390 रुपये रहे। बाद में चुनूंगा।
+hi|dosa,idli|360|36|veg,south|दक्षिण भारतीय खाना पसंद है। शाकाहारी डोसा या इडली बताओ। डिलीवरी सहित अधिकतम 360 रुपये खर्च कर सकता हूं और 36 मिनट के अंदर चाहिए।
+hi|paneer,rice|490|46|medium|पहले तीखा खाना सोचा था लेकिन अब मध्यम तीखा चाहिए। पनीर या चावल दिखाओ। डिलीवरी सहित बजट 490 रुपये है और 46 मिनट में चाहिए।
+hi|paratha,paneer|540|50|veg,north|उत्तर भारतीय खाना पसंद है। शाकाहारी पराठा या पनीर बताओ। 50 मिनट के अंदर चाहिए और डिलीवरी सहित अधिकतम 540 रुपये। कार्ट में मत डालना।
+hi|rice,idli|310|28|veg,fast|जल्दी आने वाले शाकाहारी चावल या इडली दिखाओ। कुल बजट 310 रुपये डिलीवरी सहित और 28 मिनट के अंदर चाहिए। अभी सिर्फ देखना है।
+hi|sandwich,wrap|420|41|veg|रात के लिए शाकाहारी सैंडविच या रैप के विकल्प बताओ। डिलीवरी सहित बजट 420 रुपये और 41 मिनट में आना चाहिए। बाद में तय करूंगा।
+hi|biryani,rice|475|43|veg,peanut|मुझे मूंगफली से एलर्जी है। शाकाहारी बिरयानी या चावल दिखाओ। 43 मिनट के अंदर और डिलीवरी सहित अधिकतम 475 रुपये। ऑर्डर मत करना।
+hi|dosa,vada|250|14|veg|मुझे शाकाहारी डोसा या वड़ा बताओ। 14 मिनट के अंदर और डिलीवरी सहित बजट 250 रुपये है। कुछ न मिले तो बता देना।
+hi|paneer,pulao|550|45|jain|आज जैन पनीर या पुलाव के विकल्प दिखाओ। 45 मिनट में चाहिए और डिलीवरी सहित अधिकतम 550 रुपये। पहले देखूंगा फिर तय करूंगा।
+hi|idli,paratha|380|31|veg|शाकाहारी इडली या पराठा दिखाओ। डिलीवरी सहित बजट 450 नहीं 380 रुपये है और 31 मिनट के अंदर चाहिए। अभी कार्ट में कुछ मत डालना।
+hi|rice,dosa|410|40|veg,history|पिछले विकल्पों की जगह शाकाहारी चावल या डोसा दिखाओ। 40 मिनट में चाहिए और डिलीवरी सहित अधिकतम 410 रुपये। अभी ऑर्डर मत करना।
+hi|paneer,paratha|470|39|allergy?|मुझे एलर्जी है पर किस चीज से बाद में बताऊंगा। पनीर या पराठा दिखाओ। 39 मिनट में चाहिए और डिलीवरी सहित बजट 470 रुपये है।
+hi|pulao,paratha|420|44|veg,soft|शाकाहारी पुलाव या पराठा दिखाओ। डिलीवरी सहित लगभग 420 रुपये ठीक रहेंगे और 44 मिनट में आना चाहिए। अभी ऑर्डर मत करना।
+hi|rice,paratha|480|42|medium|रात के खाने में चावल या पराठा बताओ। हल्का नहीं मध्यम तीखा चाहिए। 42 मिनट में आ जाए और डिलीवरी सहित अधिकतम 480 रुपये रहे।

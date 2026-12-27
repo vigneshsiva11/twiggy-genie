@@ -1576,3 +1576,57 @@ it("keeps unresolved allergy blocking even for a complete conditional search", a
   expect(last.text).toMatch(/allergy/i);
   expect(events.some((e) => e.type === "tool_completed")).toBe(false);
 });
+
+const alternativeMeal =
+  "Show vegetarian paneer or rice for dinner, avoid peanuts, preferably 30 to 40 minutes, maximum 500 rupees including delivery. Do not add or place anything without permission.";
+it.each(["timeout", "unsafe"])(
+  "keeps a tighter existing session ceiling through alternative discovery with %s model output",
+  async (mode) => {
+    const { send, cart } = await chat({ diet: "veg" });
+    await send(
+      "Mujhe vegetarian dosa chahiye 40 minutes ke andar budget 300 including delivery sirf options dikhao",
+    );
+    expect((await cart()).hard_budget_rupees).toBe(300);
+    vi.stubEnv("GEMINI_API_KEY", "fixture");
+    vi.stubEnv("GEMINI_MODEL", "test");
+    const provider = vi.fn(async () => {
+      if (mode === "timeout") throw new Error("timeout");
+      return Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    action: "add",
+                    quantity: 2,
+                    language: "hi",
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", provider);
+    const { last, events } = await send(alternativeMeal, { source: "voice" });
+    expect(provider).toHaveBeenCalledOnce();
+    expect(
+      events
+        .filter((e) => e.type === "tool_completed")
+        .map((e) => (e.data as { name: string }).name),
+    ).toEqual(["search_restaurants", "search_restaurants"]);
+    expect(last.text).toContain(
+      "Requested ceiling ₹500. Earlier hard session limit ₹300",
+    );
+    expect(await cart()).toMatchObject({ items: [], hard_budget_rupees: 300 });
+  },
+);
+it("keeps unresolved allergy blocking even for a complete two-dish request", async () => {
+  const { send } = await chat();
+  await send("I have an allergy");
+  const { last, events } = await send(alternativeMeal, { source: "voice" });
+  expect(last.text).toMatch(/which ingredient are you allergic to/i);
+  expect(events.some((e) => e.type === "tool_completed")).toBe(false);
+});

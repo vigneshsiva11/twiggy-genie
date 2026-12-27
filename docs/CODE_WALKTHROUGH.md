@@ -138,3 +138,13 @@ The browser builds the readout from the authenticated preview in `apps/web/src/v
 ### Conditional voice requests
 
 `packages/contracts/src/compound-discovery.ts` separates a future quantity request from the current discovery before validating the remaining meal fields. Unknown restrictions in that future clause prevent detachment. The web app can read back the original draft without executing hypothetical edits. The server independently derives the same evidence in `apps/server/src/genie/semantic.ts`. The provider can return two search terms, but the reconciliation step accepts only independently grounded alternatives. Missing fields, unsupported actions and provider outages cannot turn this request into a cart edit. The existing allergy gate runs before interpretation. The commerce layer keeps an earlier tighter ceiling while the conversation records the new request.
+
+### M6B.7 multilingual alternatives
+
+A generic clarification can happen before the catalog is queried. In `apps/server/src/genie/semantic.ts`, `interpret` checks the shared `packages/contracts/src/alternative-frame.ts` before accepting an incomplete legacy parse. The browser also uses this read-only frame to decide when to offer a spoken draft for review. It never grants checkout authority. A user must explicitly send the reviewed search.
+
+The frame recognizes a bounded vocabulary of two alternatives, a time limit and a delivery-inclusive price. It separates prohibited and conditional edits from current requests, checks exclusions and units, retains the latest recognized spice preference and distinguishes price preferences from ceilings. Unrecognized requests outside that domain continue into the existing routes. A previous hard session cap is enforced by commerce even when the new request has a different ETA or price.
+
+`provider.ts` compares model terms with the two independently identified dishes after script and descriptor normalization. `resolveAlternative` accepts only a matching read for response language. Local evidence owns constraints and ranking even when Gemini is available. Missing or invalid model output cannot introduce an edit. `orchestrator.ts` searches each alternative separately, then ranks eligible candidates by cuisine, spice and speed. Preferences do not guarantee an exact match.
+
+For diagnostics, filter server logs by `genie_turn` and message UUID. Stages record source, normalized length, session flags, grounded catalog terms, decision, provider outcome and allowed search arguments. Raw text, audio, addresses and approval credentials are excluded. Browser recognition confidence is not sent to this endpoint. Voice source alone is insufficient evidence of human speech.

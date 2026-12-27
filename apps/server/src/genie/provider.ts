@@ -1,7 +1,15 @@
+import {
+  alternativeFrame,
+  matchesDish,
+} from "../../../../packages/contracts/src/alternative-frame.js";
 import { compoundDiscovery } from "../../../../packages/contracts/src/compound-discovery.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { Failure, diet } from "../../../../packages/contracts/src/index.js";
+import {
+  Failure,
+  diet,
+  canonical,
+} from "../../../../packages/contracts/src/index.js";
 import {
   uncertainty,
   intentSchema,
@@ -31,7 +39,10 @@ const responseJsonSchema = {
     ordinal: { type: "integer" },
     budget: { type: "integer" },
     diet: { type: "string", enum: diet.options },
-    allergens: { type: "array", items: { type: "string" } },
+    allergens: {
+      type: "array",
+      items: { type: "string", enum: canonical.options },
+    },
     lessSpicy: { type: "boolean" },
     includesFees: { type: "boolean" },
     preferredDish: { type: "boolean" },
@@ -49,6 +60,7 @@ const responseJsonSchema = {
   },
 };
 const instructions = [
+  "For multiple clauses identify the current request before hypothetical future changes. Options first means discovery. Hindi या, Hinglish ya and or separate alternatives. Keep multiword dishes together. A corrected preference supersedes its earlier value. For an ETA range use the upper end. Keep allergies and explicit ceilings even when another detail is uncertain.",
   "For a request with X ya Y or X or Y, put X in query and Y in alternateQuery, even when a later clause discusses quantity. Do not discard either dish. Do not output spice levels unless explicitly mentioned.",
   "Separate present discovery from possible future edits. Conditional quantity changes are not actions or portions. For two dish alternatives use query and alternateQuery separately in spoken order. When asked to show options first and not place an order, return search and noAction. Never infer an allergy from a permission requirement.",
   "For uncertain speech keep supported fields and list only unresolved slots in uncertainFields. Mark noAction for explicit prohibitions. A prohibition on cart edits still permits explicit discovery. Use preferFast for a soft speed preference. Set action clarify if a required field is unclear.",
@@ -188,6 +200,15 @@ export async function interpretGemini(
       );
     }
     const intent = checked.data;
+    const frame = alternativeFrame(text)?.intent;
+    if (frame?.action === "search" && intent.action === "search") {
+      for (const field of ["query", "alternateQuery"] as const) {
+        const candidate = intent[field],
+          expected = frame[field];
+        if (candidate && expected && matchesDish(candidate, expected))
+          intent[field] = expected;
+      }
+    }
     if (intent.budget && intent.preferredPrice) {
       console.warn(
         JSON.stringify({
@@ -204,8 +225,9 @@ export async function interpretGemini(
     if (
       (intent.alternateQuery &&
         (intent.action !== "search" ||
-          compoundDiscovery(text)?.alternateQuery !==
+          (compoundDiscovery(text)?.alternateQuery ?? frame?.alternateQuery) !==
             intent.alternateQuery.toLowerCase())) ||
+      intent.preferences ||
       intent.operation ||
       (intent.filters &&
         (intent.action !== "search" ||

@@ -85,6 +85,7 @@ jobs:
           pnpm test:security
           pnpm exec vitest run evaluation/catalog-voice.test.mjs
           pnpm exec vitest run evaluation/meal-read.test.mjs
+          pnpm exec vitest run evaluation/long-discovery.test.mjs
       - name: Summarize verification coverage
         if: always()
         run: |

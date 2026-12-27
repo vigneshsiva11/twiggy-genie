@@ -937,3 +937,41 @@ test("reload retains long capture preference but never restarts the microphone",
   await expect(page.getByLabel(/Long request/)).toBeChecked();
   await expect(button("Stop session")).toHaveCount(0);
 });
+
+for (const [index, query] of [
+  "Mujhe kuch spicy North Indian khana khane ka mann hai, shayad paneer curry ya paratha. Actually, bahut zyada spicy nahi, medium spicy chalega. Delivery 45 minutes ke andar chahiye aur maximum 550 rupees including delivery spend kar sakta hoon. Pehle options batao, phir main decide karunga.",
+  "Dekho, mujhe aaj dinner ke liye kuch tasty vegetarian khana order karna hai, lekin pehle options dekhna chahta hoon. Paneer ya rice-based dish chalegi. Mujhe peanuts avoid karne hain, aur delivery bhi jaldi chahiye, preferably 30 se 40 minutes ke andar. Total bill delivery charges mila ke 500 rupees ke andar hona chahiye. Agar koi option match nahi hota toh clearly bata dena, lekin meri permission ke bina cart mein kuch add ya order place mat karna.",
+].entries())
+  test(
+    "multilingual options review sends only discovery " + index,
+    async ({ page }) => {
+      const button = await open(page, true, true);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/messages") && r.method() === "POST")
+          sent.push(r.postDataJSON().text);
+      });
+      await page.getByLabel(/Long request/).check();
+      await page.evaluate((q) => {
+        document.body.dataset.finishSpeech = "yes";
+        document.body.dataset.queue = JSON.stringify([
+          q,
+          "send search",
+          "stop",
+        ]);
+      }, query);
+      await button("Start continuous voice").click();
+      await expect(page.locator(".trace").first()).toContainText(
+        /search restaurants/i,
+        { timeout: 22000 },
+      );
+      await expect(page.locator(".answer")).toContainText(
+        index ? "≤₹500" : "≤₹550",
+      );
+      await expect(page.locator(".answer")).toContainText(
+        index ? "bina peanut" : "prefer medium spice",
+      );
+      await expect(button("Start continuous voice")).toBeVisible();
+      expect(sent).toEqual([query]);
+    },
+  );
