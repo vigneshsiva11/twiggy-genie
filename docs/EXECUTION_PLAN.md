@@ -240,3 +240,7 @@ M6B.8 accepted with the recorded speech limitations. M6C covers the deployed SDK
 ## M6D · Explore and responsive navigation
 
 After M6C acceptance, verify the deployed customer interface before demo preparation. Keep the same commerce, voice lifecycle and MCP contracts. Compare the same five viewports across authentication, discovery, conversation, settings, cart and simulated checkout. Require a fresh production check after Vercel publishes the frontend. M7 still requires approval.
+
+## M7 · Release verification
+
+Freeze application code at 1792f45. Verify isolated production discovery, checkout, cancellation, mobile layout, MCP schemas and published links. The entrant alone submits the form and completes the walkthrough.

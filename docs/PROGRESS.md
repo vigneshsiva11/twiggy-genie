@@ -247,3 +247,7 @@ Navigation now restores sections on Back and Forward and moves keyboard focus to
 A rapid empty-result search exposed a gap between catalog response and shared state refresh. Loading now covers both. Layout tests use isolated evaluation accounts to avoid consuming the authentication suite's shared registration quota. No changes to backend limits or approval rules.
 
 M6D release follow-up — a1dd41d passed the hosted browser walkthrough including one ₹286 simulated placement and cancellation. GitHub Actions 52128290576 then exposed a voice draft viewport failure. In a 781×560 reproduction with increased letter spacing, the warning collapsed to 18 px wide and pushed the transcript offscreen. Reserve a 220 px flex basis and let adjacent actions wrap. The browser test now stresses wider text beside the cart without reducing existing visibility assertions.
+
+## M7 · Release verification
+
+The workflow now masks its temporary signing key before environment export. Run 52132221008 passed all steps. The production demo follows a fresh evaluation account through a ₹341 simulated order and cancellation. Submission and receipt remain with the entrant.

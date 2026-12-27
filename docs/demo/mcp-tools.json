@@ -1,0 +1,1402 @@
+[
+  {
+    "name": "search_restaurants",
+    "description": "Find open restaurants serving compatible dishes. Prices in INR and ETA in minutes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "cuisine": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "enum": [
+            "Bengaluru",
+            "Mumbai",
+            "Delhi",
+            "Hyderabad",
+            "Chennai",
+            "Pune"
+          ]
+        },
+        "diet": {
+          "type": "string",
+          "enum": [
+            "veg",
+            "jain",
+            "eggetarian",
+            "nonveg"
+          ]
+        },
+        "allergens": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^,]+$"
+          }
+        },
+        "portions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "maxPrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "minRating": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "maxEta": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "minRestaurantRating": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "minSpice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "maxSpice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "exactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "excludeRestaurant": {
+          "type": "string",
+          "pattern": "^R[0-9]{3}$"
+        },
+        "deliveryOnly": {
+          "type": "boolean"
+        },
+        "spiceLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "jainFriendly": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "total": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^R\\d{3}$"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "city": {
+                    "type": "string"
+                  },
+                  "dishes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^D\\d{4}$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "price": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "quoted_quantity": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "delivered_total_rupees": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "delivery_fee_rupees": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "restaurant_id": {
+                          "type": "string",
+                          "pattern": "^R\\d{3}$"
+                        },
+                        "eta_minutes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "price",
+                        "restaurant_id"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "city",
+                  "dishes"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "page",
+            "total",
+            "items"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "get_menu",
+    "description": "List compatible dishes for one restaurant.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "cuisine": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "enum": [
+            "Bengaluru",
+            "Mumbai",
+            "Delhi",
+            "Hyderabad",
+            "Chennai",
+            "Pune"
+          ]
+        },
+        "diet": {
+          "type": "string",
+          "enum": [
+            "veg",
+            "jain",
+            "eggetarian",
+            "nonveg"
+          ]
+        },
+        "allergens": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^,]+$"
+          }
+        },
+        "portions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "maxPrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "minRating": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "maxEta": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "minRestaurantRating": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "minSpice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "maxSpice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "exactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "excludeRestaurant": {
+          "type": "string",
+          "pattern": "^R[0-9]{3}$"
+        },
+        "deliveryOnly": {
+          "type": "boolean"
+        },
+        "spiceLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "jainFriendly": {
+          "type": "boolean"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "restaurantId": {
+          "type": "string",
+          "pattern": "^R\\d{3}$"
+        }
+      },
+      "required": [
+        "restaurantId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "total": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^D\\d{4}$"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "quoted_quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "delivered_total_rupees": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delivery_fee_rupees": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "restaurant_id": {
+                    "type": "string",
+                    "pattern": "^R\\d{3}$"
+                  },
+                  "eta_minutes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "price",
+                  "restaurant_id"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "page",
+            "total",
+            "items"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "add_to_cart",
+    "description": "Increment dish quantity. Use version to reject stale updates.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "dishId": {
+          "type": "string",
+          "pattern": "^D\\d{4}$"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "budget": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "dishId",
+        "quantity"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "const": "INR"
+            },
+            "subtotal_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "delivery_fee_rupees": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "total_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "payable_rupees": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "quote_status": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^D\\d{4}$"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "quoted_quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "delivered_total_rupees": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delivery_fee_rupees": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "restaurant_id": {
+                    "type": "string",
+                    "pattern": "^R\\d{3}$"
+                  },
+                  "eta_minutes": {
+                    "type": "number"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "price",
+                  "restaurant_id",
+                  "quantity"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "currency",
+            "subtotal_rupees",
+            "delivery_fee_rupees",
+            "total_rupees",
+            "payable_rupees",
+            "quote_status",
+            "version",
+            "items"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "view_cart",
+    "description": "Read current cart, totals and restrictions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "const": "INR"
+            },
+            "subtotal_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "delivery_fee_rupees": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "total_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "payable_rupees": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "quote_status": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^D\\d{4}$"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "quoted_quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "delivered_total_rupees": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delivery_fee_rupees": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "restaurant_id": {
+                    "type": "string",
+                    "pattern": "^R\\d{3}$"
+                  },
+                  "eta_minutes": {
+                    "type": "number"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "price",
+                  "restaurant_id",
+                  "quantity"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "currency",
+            "subtotal_rupees",
+            "delivery_fee_rupees",
+            "total_rupees",
+            "payable_rupees",
+            "quote_status",
+            "version",
+            "items"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "preview_order",
+    "description": "Review the cart and request human approval. Does not place an order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "budget": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "const": "INR"
+            },
+            "subtotal_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "delivery_fee_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "total_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "eta_minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "restaurant_name": {
+              "type": "string"
+            },
+            "confirmationId": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "type": "string"
+            },
+            "requiredApprovals": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approvalStatus": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "declined"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "dish_id": {
+                    "type": "string",
+                    "pattern": "^D\\d{4}$"
+                  },
+                  "dish_name_snapshot": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "unit_price_snapshot": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "line_total_rupees": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "dish_id",
+                  "dish_name_snapshot",
+                  "quantity",
+                  "unit_price_snapshot",
+                  "line_total_rupees"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "currency",
+            "subtotal_rupees",
+            "delivery_fee_rupees",
+            "total_rupees",
+            "eta_minutes",
+            "restaurant_name",
+            "confirmationId",
+            "expiresAt",
+            "requiredApprovals",
+            "approvalStatus",
+            "items"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "place_order",
+    "description": "Place a previously approved order. Retry with the same idempotency key.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "confirmationId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^\\S+$"
+        }
+      },
+      "required": [
+        "confirmationId",
+        "idempotencyKey"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "orderId": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "orderId",
+            "status"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "track_order",
+    "description": "Track an order you own.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "orderId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "orderId": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "currency": {
+              "type": "string",
+              "const": "INR"
+            },
+            "subtotal_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "delivery_fee_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "total_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "restaurantId": {
+              "type": "string",
+              "pattern": "^R\\d{3}$"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "dish_id": {
+                    "type": "string",
+                    "pattern": "^D\\d{4}$"
+                  },
+                  "dish_name_snapshot": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "unit_price_snapshot": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "line_total_rupees": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "dish_id",
+                  "dish_name_snapshot",
+                  "quantity",
+                  "unit_price_snapshot",
+                  "line_total_rupees"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "new_status": {
+                    "type": "string"
+                  },
+                  "occurred_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "new_status",
+                  "occurred_at"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "orderId",
+            "status",
+            "currency",
+            "subtotal_rupees",
+            "delivery_fee_rupees",
+            "total_rupees",
+            "restaurantId",
+            "items",
+            "events"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "cancel_order",
+    "description": "Cancel an eligible order you own.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "orderId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "orderId": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "currency": {
+              "type": "string",
+              "const": "INR"
+            },
+            "subtotal_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "delivery_fee_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "total_rupees": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "restaurantId": {
+              "type": "string",
+              "pattern": "^R\\d{3}$"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "dish_id": {
+                    "type": "string",
+                    "pattern": "^D\\d{4}$"
+                  },
+                  "dish_name_snapshot": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "unit_price_snapshot": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "line_total_rupees": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "dish_id",
+                  "dish_name_snapshot",
+                  "quantity",
+                  "unit_price_snapshot",
+                  "line_total_rupees"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "new_status": {
+                    "type": "string"
+                  },
+                  "occurred_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "new_status",
+                  "occurred_at"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "orderId",
+            "status",
+            "currency",
+            "subtotal_rupees",
+            "delivery_fee_rupees",
+            "total_rupees",
+            "restaurantId",
+            "items",
+            "events"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+]

@@ -122,3 +122,7 @@ M6B.8 independent — generated eSpeak Hindi lost safety-critical fields despite
 M6C — SDK output validation hid legitimate rejection reasons after tool discovery. The regression now calls listTools before testing structured errors. Preserve the success and error variants together. No rate-limit trust settings changed. Local throttling and hosted headers do not establish independent client quotas behind Render. Secret scanning covers Git and collected test logs, not all provider-retained logs. Verify the organizer dashboard deadline because the public rules and event timeline disagree.
 
 M6D · Browser widths cover Chrome viewport emulation. Text stress tests used temporary Hindi headings and long unbroken labels in the browser only. No device-specific microphone accuracy or physical phone keyboard claim. Voice regression uses simulated recognition and synthesis with real app state. Reload and browser history contain no cart authority or confirmation proofs in navigation state.
+
+## M7 · Release verification
+
+Confirm the dashboard deadline directly. The public timeline and rules differ by one day. Exact brief unlock time is unverified. Monitor the live URL through 31 January 2027. Render can sleep after 15 idle minutes, Neon can suspend idle compute and hosting quotas can interrupt availability. Check readiness and account limits before judging. No uptime guarantee.

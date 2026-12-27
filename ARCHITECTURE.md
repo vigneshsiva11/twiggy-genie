@@ -2,6 +2,30 @@
 
 One Express process and one PostgreSQL database. The pnpm workspaces share root dependencies and one strict TypeScript build. Relative imports across source packages keep the compiled tree runnable without a package bundler. HTTP tests live under tests plus server header checks. The SQL migration journal stays beside the database schema.
 
+## Deployment and trust boundaries
+
+```mermaid
+flowchart TD
+  UI["React on Vercel · browser voice and text"] -->|HTTPS REST and SSE| API["Express on Render · authenticated application routes"]
+  API --> Genie["Genie · conversation and validation"]
+  Genie -->|optional structured intent| Gemini["Gemini"]
+  Gemini -->|untrusted proposal| Genie
+  Genie -->|allowlisted tools| Tools["Shared MCP tool handlers"]
+  Client["External SDK client"] -->|Bearer + Streamable HTTP| MCP["Render /mcp"]
+  MCP --> Tools
+  API -->|Explore and cart| C["Commerce services"]
+  Tools --> C
+  Genie -->|explicit decision| Approval["Trusted approval handler"]
+  Approval --> C
+  C --> P["Diet, allergens, budget and simulated fees"]
+  C --> DB[("Neon PostgreSQL over TLS")]
+  Genie -->|conversation state| DB
+```
+
+The in-process tool path avoids a network round trip. External clients use the same operations through the authenticated gateway. Keeping commerce in one process lets checkout lock and revalidate the basket in one transaction. Restarting the process drops live transports, so external clients must reconnect. The durable state remains in PostgreSQL.
+
+Each conversation belongs to an authenticated owner. Its structured state links follow-ups to earlier results and pending previews. A confirmation binds the owner, versioned cart, address and pricing snapshot. Approval evidence and order idempotency are checked by trusted server code even when an external client calls placement. The model receives no placement capability.
+
 ## Request path
 
 Helmet, exact-origin CORS, metadata-only request logs and a 16 KiB JSON limit run before routes. Public credential and evaluation routes apply per-IP limits of 20 combined auth requests and 180 evaluation requests per minute. Argon2id protects passwords. HS256 verification requires issuer, audience, expiry, UUID subject and signed session identifier. A database lookup resolves the account. No identity comes from request bodies. The JWT ID scopes session restrictions. Each login starts a new session.
@@ -42,7 +66,7 @@ Tool arguments come from strict Zod schemas. Search, cart and policy are shared 
 
 Tracking and cancellation persist due transitions on demand using PostgreSQL time and a locked order row. This avoids a worker and survives downtime. Direct database readers may see the last reconciled status until a service call.
 
-## Later integration and limits
+## Integration and limits
 
 Genie uses GENIE_TOOL_NAMES and reserves placement for its trusted server handler. External clients expose all eight tools and are responsible for showing elicitation to people. No authentication protocol here proves physical human presence. See [walkthrough](docs/CODE_WALKTHROUGH.md).
 

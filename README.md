@@ -2,7 +2,7 @@
 
 **What if ordering food were as simple as describing what you want?**
 
-[Try the live demo](https://twiggy-genie-web-nine.vercel.app/) · [GitHub](https://github.com/vigneshsiva11/twiggy-genie) · [Evaluation evidence](docs/EVALUATION.md) · [Developer guide](docs/DEVELOPER_GUIDE.md)
+[Watch the 3-minute walkthrough](https://raw.githubusercontent.com/vigneshsiva11/twiggy-genie/main/docs/demo/twiggy-genie.mp4) · [Try the live demo](https://twiggy-genie-web-nine.vercel.app/) · [GitHub](https://github.com/vigneshsiva11/twiggy-genie) · [Evaluation evidence](docs/EVALUATION.md) · [Developer guide](docs/DEVELOPER_GUIDE.md)
 
 A customer has 45 minutes before a meeting. They want something spicy, change their mind halfway through the sentence, and have ₹550 to spend **including delivery**. They want to see options before making a decision. Which parts should a food ordering app remember when they say “the first one”?
 
@@ -67,22 +67,32 @@ A pending checkout follows a separate approval path. Unclear speech, a stale pre
 
 ## What we measured
 
-Evidence for [revision 3eaabd7](https://github.com/vigneshsiva11/twiggy-genie/commit/3eaabd7eed9e295f86beab5c8c461a209fb16b09) · [CI run](https://github.com/vigneshsiva11/twiggy-genie/actions/runs/52085591729)
+Application release [1792f45](https://github.com/vigneshsiva11/twiggy-genie/commit/1792f4531ce4f21dfe77dd008085ec0d435ff1e0) · [Verification after CI key masking](https://github.com/vigneshsiva11/twiggy-genie/actions/runs/52132221008). The multilingual, Gemini and human speech rows describe earlier, separate checks.
 
 | Evidence | Observed result | Scope |
 | --- | --- | --- |
-| Application tests | 452 passed | 134 unit, 241 integration, 63 security, 14 frontend |
+| Application tests | 456 passed | 137 unit, 242 integration, 63 security, 14 frontend |
 | Organizer samples | 40/40, zero observed violations | Local rubric with external inference disabled. Preview tasks stop before consent. |
 | Multilingual discovery | 110 submissions across 54 cases | 86 menus, 18 independently checked empty results, 6 allergy clarifications. Typed and voice-source replays use PostgreSQL and MCP. |
 | Live Gemini | Two aligned searches in two probes | Local authenticated execution with the live provider. Too small to estimate general accuracy. |
-| Browser automation | 44 passed | Includes simulated speech, rejection, relistening and trusted checkout |
+| Browser automation | 49 passed | Includes simulated speech, rejection, relistening and trusted checkout |
 | Human microphone | One uninterrupted simulated checkout on [frontend e6a221c](https://github.com/vigneshsiva11/twiggy-genie/commit/e6a221c419afeb8103b14ba000467ee025b7446c) with backend 3eaabd7 | One Start, seven automatic restarts, one serving, ₹231 payable, one bound spoken approval and one receipt. No further clicks or typing. |
 
 The first “confirm” in that run scored 0.635, below the 0.75 confidence threshold. Genie asked again. Only the second, at 0.908, reached trusted checkout. This is evidence for one Chrome session, not a microphone accuracy estimate.
 
 [Verification matrix](docs/TEST_MATRIX.md) · [Voice checks](docs/VOICE_CHECKS.md) · [Organizer evaluation method](evaluation/official.spec.mjs)
 
+## What works today
+
+| Status | Customer experience |
+| --- | --- |
+| Working | Chat and Explore share dietary rules, basket pricing, preview, explicit approval, tracking and cancellation. All eight MCP tools are available. |
+| Limited | Chrome voice depends on speech services, confidence and language. English microphone reliability remains unverified. Free hosting can take time to wake. |
+| Pending | A real courier tariff, dispatch and payment integration are outside this simulation. |
+
 ## Try the demo
+
+The [captioned recording](docs/demo/twiggy-genie.mp4) follows a fresh evaluation account through a typed Hinglish search, Explore, one serving → two → one, a ₹341 preview, scripted approval, tracking and cancellation. The synthetic account excludes peanuts. The film uses a slower playback speed for readability. No microphone or live Gemini claim is inferred from this recording.
 
 Open [Twiggy Genie](https://twiggy-genie-web-nine.vercel.app/), register with synthetic details and set a default delivery address and preferences in Profile. Try the request above in Chat or browse Explore. **All orders are simulated.** No payment or dispatch occurs. After inactivity the free backend may need time to wake. Check [health](https://twiggy-genie-api-o9nn.onrender.com/health) and [catalog readiness](https://twiggy-genie-api-o9nn.onrender.com/ready).
 
@@ -103,7 +113,7 @@ pnpm dev
 
 Run `pnpm web:dev` in a second terminal. For a production-style local run, stop development servers and use `pnpm build` followed by `pnpm start`.
 
-Setup creates a private `.env` and refuses to overwrite one. Check `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `PORT`, `NODE_ENV`, `CORS_ORIGIN` and `ENFORCE_OPEN_HOURS`. Optional server inference uses `GEMINI_API_KEY` and `GEMINI_MODEL`. Only the public `VITE_API_ORIGIN` belongs in the split frontend build.
+Setup reads [the environment template](.env.example), generates local secrets, creates a private `.env` and refuses to overwrite one. Check `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `PORT`, `NODE_ENV`, `CORS_ORIGIN` and `ENFORCE_OPEN_HOURS`. Optional server inference uses `GEMINI_API_KEY` and `GEMINI_MODEL`. Only the public `VITE_API_ORIGIN` belongs in the split frontend build.
 
 ~~~sh
 pnpm typecheck
@@ -117,6 +127,18 @@ pnpm exec vitest run evaluation/long-discovery.test.mjs
 Use a separate disposable PostgreSQL database ending in `_test`. For `pnpm test:e2e` use a separate loopback database ending in `_synthetic_test` and follow the [browser setup](apps/web/README.md). See the [developer reference](docs/DEVELOPER_GUIDE.md) for native PostgreSQL, REST examples, streaming, approvals and retry behavior, and the [deployment guide](docs/DEPLOYMENT.md) for hosting.
 
 ## MCP integration
+
+For an isolated two-hour test identity, run this in PowerShell. It stores the bearer in memory without printing it. Use a fresh identity for each independent scenario. Never publish the result.
+
+~~~powershell
+$api = 'https://twiggy-genie-api-o9nn.onrender.com/api'
+$body = @{ city='Bengaluru'; diet='veg'; allergens=@('peanut'); budget=950 } | ConvertTo-Json
+$token = (Invoke-RestMethod "$api/eval/token" -Method Post -ContentType application/json -Body $body).token
+$headers = @{ Authorization = "Bearer $token" }
+Invoke-RestMethod "$api/cart" -Headers $headers
+~~~
+
+[Input and output schemas captured from production](docs/demo/mcp-tools.json) · [REST methods and paths](docs/DEVELOPER_GUIDE.md#rest-contract)
 
 Connect a Streamable HTTP client to [the hosted MCP endpoint](https://twiggy-genie-api-o9nn.onrender.com/mcp). Obtain a test token from `POST /api/eval/token` with `city`, `diet`, `allergens` and `budget`. Send `Authorization: Bearer <token>` on every request and preserve the SDK session ID. Keep the token out of chat, logs and source control.
 
@@ -137,6 +159,14 @@ const result = await client.callTool({
 ~~~
 
 Inspect `result.isError` and `result.structuredContent`. External clients must obtain human approval through server elicitation or the trusted fallback before placement. [SDK setup, all eight argument examples and approval flow](docs/DEVELOPER_GUIDE.md#mcp-client-guide)
+
+## AI usage log
+
+| Where | Contribution | Review and limits |
+| --- | --- | --- |
+| Development | OpenAI Codex assisted with implementation, troubleshooting, test design, browser checks, documentation and demo editing. | The developer set requirements, tested real microphone journeys, reported failures and approved milestone changes. Automated tests checked regressions and authorization. |
+| During a conversation | Deterministic logic handles clear commands. Gemini can propose structured interpretations when needed. | The server validates constraints and can request clarification. Only trusted code can place an order. Provider availability varies. |
+| Speech | Browser services transcribe requests and speak replies. | Recognition may run online. Users can correct drafts. Scripted browser tests cannot establish human recognition accuracy. |
 
 ## Limits and next steps
 
