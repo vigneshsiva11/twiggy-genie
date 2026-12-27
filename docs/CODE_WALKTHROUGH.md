@@ -134,3 +134,7 @@ The cart in `apps/web/src/main.tsx` reads the quote from commerce and compares i
 ### M6B.7 continuous voice checkout
 
 The browser builds the readout from the authenticated preview in `apps/web/src/voice-order.ts`. The active recognition instance sends a bound decision once. `packages/contracts/src/voice.ts` recognizes whole decisions only. `apps/server/src/genie/confirmation.ts` checks both references against the pending first step before calling checkout. No approval goes to Gemini. The browser can report playback completion but cannot authenticate the speaker.
+
+### Conditional voice requests
+
+`packages/contracts/src/compound-discovery.ts` separates a future quantity request from the current discovery before validating the remaining meal fields. Unknown restrictions in that future clause prevent detachment. The web app can read back the original draft without executing hypothetical edits. The server independently derives the same evidence in `apps/server/src/genie/semantic.ts`. The provider can return two search terms, but the reconciliation step accepts only independently grounded alternatives. Missing fields, unsupported actions and provider outages cannot turn this request into a cart edit. The existing allergy gate runs before interpretation. The commerce layer keeps an earlier tighter ceiling while the conversation records the new request.

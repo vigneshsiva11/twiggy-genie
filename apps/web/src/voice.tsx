@@ -1,3 +1,4 @@
+import { compoundDiscovery } from "../../../packages/contracts/src/compound-discovery";
 import { directSearch, missingDish, supportedSearch } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, VolumeX } from "lucide-react";
@@ -521,7 +522,7 @@ export function useVoice(
           // The same complete, read-only grammar runs again on the server.
           // A draft decision never carries an order binding.
           if (
-            spokenReview &&
+            (spokenReview || compoundDiscovery(text)) &&
             automatic.current &&
             !previewRef.current &&
             proposal
@@ -649,7 +650,9 @@ export function useVoice(
         ) {
           clearTimeout(quiet.current);
           if (
-            (spokenReview ? supportedSearch(text) : directSearch(text)) ||
+            (spokenReview
+              ? supportedSearch(text)
+              : directSearch(text) || compoundDiscovery(text)) ||
             missingDish(text)
           )
             quiet.current = setTimeout(() => {

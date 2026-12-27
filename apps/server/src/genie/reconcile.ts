@@ -127,3 +127,45 @@ export function reconcileRead(
   if (Number.isFinite(maxEta)) result.filters = { ...result.filters, maxEta };
   return result;
 }
+
+// Rebuild from independent evidence, never spread remote fields into an action.
+export function reconcileCompound(
+  evidence: Intent,
+  model: Intent | undefined,
+  state: State,
+): Intent {
+  const grounded: Intent = {
+    ...evidence,
+    filters: {
+      ...evidence.filters,
+      maxEta: Math.min(
+        evidence.filters!.maxEta!,
+        state.filters?.maxEta ?? Infinity,
+      ),
+    },
+  };
+  // Accept only grounded fields. A missing second dish, spurious spice
+  // level or future quantity must not erase the other independently known slots.
+  if (
+    !model ||
+    model.action !== "search" ||
+    model.operation ||
+    model.quantity ||
+    model.uncertainFields?.length ||
+    model.dishId ||
+    model.ordinal ||
+    !model.noAction
+  )
+    return grounded;
+  const proposed = [model.query, model.alternateQuery].map((q) =>
+    q?.trim().toLowerCase(),
+  );
+  if (proposed[0] !== evidence.query || proposed[1] !== evidence.alternateQuery)
+    return grounded;
+  return {
+    ...grounded,
+    language: model.language,
+    query: proposed[0],
+    alternateQuery: proposed[1],
+  };
+}

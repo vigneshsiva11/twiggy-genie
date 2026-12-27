@@ -1,9 +1,11 @@
+import { compoundCases } from "./compound-cases.mjs";
 import { it, vi, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { fresh, call } from "../tests/helpers.js";
 import { pool } from "../packages/database/src/client.js";
 import * as adapter from "../apps/server/src/genie/adapter.js";
+import { interpret } from "../apps/server/src/genie/semantic.js";
 import { parseMessage } from "../apps/server/src/genie/language.js";
 
 it("validates compound requests and alternatives against independent delivery estimates", async () => {
@@ -140,9 +142,33 @@ it("validates compound requests and alternatives against independent delivery es
       420,
       30,
     ],
+    ...compoundCases,
   ];
   for (const source of ["typed", "voice"])
     for (const [i, [s, terms, b, t]] of tests.entries()) {
+      if (i >= 19) {
+        const intent = await interpret(
+          s,
+          { language: "hi", candidates: [] },
+          new AbortController().signal,
+          { tokens: 0 },
+          source === "voice",
+        );
+        expect(intent, s).toMatchObject({
+          action: "search",
+          query: terms[0],
+          alternateQuery: terms[1],
+          budget: b,
+          includesFees: true,
+          noAction: true,
+          diet: "veg",
+          filters: { maxEta: t },
+        });
+        expect(intent.quantity).toBeUndefined();
+        expect(intent.allergens ?? []).toEqual(
+          s.includes("peanuts") ? ["peanut"] : [],
+        );
+      }
       const token = await fresh({ diet: "veg" });
       const path =
         "genie/conversations/" +
@@ -194,7 +220,8 @@ it("validates compound requests and alternatives against independent delivery es
           (i !== 15 || d.spice_level >= 3) &&
           (i !== 16 || (d.jain_friendly && d.cuisine === "North Indian")) &&
           (i !== 0 || d.spice_level <= 3) &&
-          (![1, 13, 14, 17, 18].includes(i) || !d.allergens.includes("peanut"))
+          (!([1, 13, 14, 17, 18].includes(i) || s.includes("peanuts")) ||
+            !d.allergens.includes("peanut"))
         );
       });
       if (process.env.CATALOG_TRACE === "yes")
@@ -218,6 +245,15 @@ it("validates compound requests and alternatives against independent delivery es
       expect(calls.map((c) => c.args.q)).toEqual(
         terms.length ? terms : [undefined],
       );
+      if (i >= 19) {
+        expect(calls).toEqual(
+          terms.map((q) => ({
+            name: "search_restaurants",
+            args: { q, maxPrice: b, maxEta: t, deliveryOnly: true },
+          })),
+        );
+        expect(choices).toHaveLength(Math.min(10, expected.length));
+      }
       if (i >= 14) {
         expect(choices.length).toBeGreaterThan(0);
         expect(first.text).not.toMatch(/Sirf restaurant|Only the restaurant/i);

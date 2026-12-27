@@ -1,3 +1,4 @@
+import { compoundDiscovery } from "../../../packages/contracts/src/compound-discovery";
 import { mealRead } from "../../../packages/contracts/src/meal-read";
 
 // Numbers are never aliases for food. Ask the speaker before replacing an
@@ -70,7 +71,7 @@ export function reviewWording(text: string) {
     );
 }
 export function supportedSearch(text: string) {
-  if (mealRead(text)) return text;
+  if (mealRead(text) || compoundDiscovery(text)) return text;
   const proposal = reviewWording(text);
   if (proposal.length <= 600 && mealRead(proposal)) return proposal;
 }
@@ -88,7 +89,7 @@ export function directSearch(text: string) {
     return;
   const proposal = supportedSearch(text);
   if (!proposal || proposal.length > 600) return;
-  const read = mealRead(proposal);
+  const read = mealRead(proposal) ?? compoundDiscovery(proposal);
   if (
     read?.noAction &&
     read.query &&

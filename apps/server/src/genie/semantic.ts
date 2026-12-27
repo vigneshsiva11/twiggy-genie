@@ -1,3 +1,4 @@
+import { compoundDiscovery } from "../../../../packages/contracts/src/compound-discovery.js";
 import { Failure } from "../../../../packages/contracts/src/index.js";
 import {
   intentSchema,
@@ -9,7 +10,7 @@ import { spokenDiscovery } from "./spoken-discovery.js";
 import { mealRead } from "./meal-read.js";
 import { parseMessage } from "./language.js";
 import { interpretGemini } from "./provider.js";
-import { reconcileRead } from "./reconcile.js";
+import { reconcileRead, reconcileCompound } from "./reconcile.js";
 import { needsDiscoveryInterpretation } from "./routing.js";
 
 export function pendingRead(i: Intent) {
@@ -43,13 +44,18 @@ export async function interpret(
 ): Promise<Intent> {
   const read = mealRead(text);
   if (read) return intentSchema.parse(read);
-  const local = parseMessage(text);
-  const fallback: Intent = local ?? {
-    action: "clarify",
-    language: state.language,
-  };
+  // service.ts blocks prior unresolved allergies before interpretation and marks
+  // new mentions pending until the independently extracted exclusion is applied.
+  const evidence = compoundDiscovery(text);
+  const local: Intent | undefined = evidence ?? parseMessage(text);
+  const fallback: Intent = evidence
+    ? reconcileCompound(evidence, undefined, state)
+    : (local ?? {
+        action: "clarify",
+        language: state.language,
+      });
   const complex =
-    voice &&
+    (voice || !!evidence) &&
     !local?.operation &&
     !local?.ordinal &&
     !local?.dishId &&
@@ -59,15 +65,23 @@ export async function interpret(
       !!local?.uncertainFields?.length);
   const incomplete = !local || needsDiscoveryInterpretation(text, local);
   if (!complex && !incomplete) return intentSchema.parse(fallback);
-  const safeFallback: Intent = incomplete
-    ? { action: "clarify", language: fallback.language }
-    : fallback;
+  const safeFallback: Intent =
+    incomplete && !evidence
+      ? { action: "clarify", language: fallback.language }
+      : fallback;
+  if (evidence && (state.awaitingAdd || state.replacementFor))
+    return { action: "clarify", language: state.language };
   if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL)
     return safeFallback;
   try {
     const result = await interpretGemini(text, state, signal);
     metrics.tokens = result.tokens;
     const model = result.intent;
+    if (evidence) {
+      // The provider can identify the two alternatives, but has no authority
+      // to turn future instructions into edits or relax a grounded limit.
+      return reconcileCompound(evidence, model, state);
+    }
     if (!complex)
       return model.uncertainFields?.length
         ? safeFallback

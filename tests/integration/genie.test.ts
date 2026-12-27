@@ -1522,3 +1522,57 @@ it("rejects changed and dismissed voice previews and preserves extra approvals",
   );
   expect((await cart()).items).toHaveLength(1);
 });
+
+const conditionalMeal =
+  "Mujhe dinner ke liye vegetarian paneer ya paratha se just karo 40 mins ke andar budget 500 rupees delivery ke sath hai pahle option dikhao agar bad mein men quantity ek karne ko bolun to kat update karna lekin meri permission ke bina order place bilkul mat karna";
+it.each(["timeout", "unsafe"])(
+  "keeps a tighter existing session ceiling through compound discovery with %s model output",
+  async (mode) => {
+    const { send, cart } = await chat({ diet: "veg" });
+    await send(
+      "Mujhe vegetarian dosa chahiye 40 minutes ke andar budget 300 including delivery sirf options dikhao",
+    );
+    expect((await cart()).hard_budget_rupees).toBe(300);
+    vi.stubEnv("GEMINI_API_KEY", "fixture");
+    vi.stubEnv("GEMINI_MODEL", "test");
+    const provider = vi.fn(async () => {
+      if (mode === "timeout") throw new Error("timeout");
+      return Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    action: "add",
+                    quantity: 2,
+                    language: "hi",
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", provider);
+    const { last, events } = await send(conditionalMeal, { source: "voice" });
+    expect(provider).toHaveBeenCalledOnce();
+    expect(
+      events
+        .filter((e) => e.type === "tool_completed")
+        .map((e) => (e.data as { name: string }).name),
+    ).toEqual(["search_restaurants", "search_restaurants"]);
+    expect(last.text).toContain(
+      "Requested ceiling ₹500. Earlier hard session limit ₹300",
+    );
+    expect(await cart()).toMatchObject({ items: [], hard_budget_rupees: 300 });
+  },
+);
+it("keeps unresolved allergy blocking even for a complete conditional search", async () => {
+  const { send } = await chat();
+  await send("I have an allergy");
+  const { last, events } = await send(conditionalMeal, { source: "voice" });
+  expect(last.text).toMatch(/allergy/i);
+  expect(events.some((e) => e.type === "tool_completed")).toBe(false);
+});
