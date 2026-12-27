@@ -773,46 +773,65 @@ test("live words are visible before final recognition and cannot send a tentativ
   await expect.poll(() => sent).toEqual(["show dosa"]);
   await button("Stop session").click();
 });
-test("misheard dish number waits for a named correction and separate spoken search review", async ({
-  page,
-}) => {
-  const button = await open(page, true, true);
-  const sent: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().endsWith("/messages") && r.method() === "POST")
-      sent.push(r.postDataJSON().text);
-  });
-  await page.getByLabel(/Read back supported/).check();
-  await page.getByLabel(/Long request/).check();
-  await page.evaluate(() => {
-    document.body.dataset.finishSpeech = "yes";
-    document.body.dataset.queue = JSON.stringify([
-      "Mujhe dinner ke liye vegetarian 200 ya Idli chahie Jo 40 mins ke andar deliver ho sake total budget 490 delivery Ke Sath Hai mat karna",
-      "confirm",
-      "Dosa",
-      "send search",
-      "stop",
-    ]);
-    const synth = window.speechSynthesis;
-    const say = synth.speak.bind(synth);
-    synth.speak = (u) => {
-      if (u.text.includes("number 200")) document.body.dataset.question = "yes";
-      if (u.text.startsWith("Corrected search:"))
-        document.body.dataset.corrected = u.text;
-      say(u);
-    };
-  });
-  await button("Start continuous voice").click();
-  await expect(page.locator("body")).toHaveAttribute("data-question", "yes", {
-    timeout: 15000,
-  });
-  await expect(page.locator("body")).toHaveAttribute(
-    "data-corrected",
-    /dosa ya idli/i,
+for (const only of [true, false])
+  test(
+    "misheard dish number waits for a named correction and separate spoken search review, only=" +
+      only,
+    async ({ page }) => {
+      const button = await open(page, true, true);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/messages") && r.method() === "POST")
+          sent.push(r.postDataJSON().text);
+      });
+      await page.getByLabel(/Read back supported/).check();
+      await page.getByLabel(/Long request/).check();
+      await page.evaluate((only) => {
+        document.body.dataset.finishSpeech = "yes";
+        document.body.dataset.queue = JSON.stringify([
+          "Mujhe dinner ke liye vegetarian 200 ya Idli chahie Jo 40 mins ke andar deliver ho sake total budget 490 delivery Ke Sath Hai " +
+            (only ? "Pahle option dikhao" : "mat karna"),
+          "confirm",
+          only ? "only idli" : "Dosa",
+          "send search",
+          "stop",
+        ]);
+        const synth = window.speechSynthesis;
+        const say = synth.speak.bind(synth);
+        synth.speak = (u) => {
+          if (u.text.includes("number 200"))
+            document.body.dataset.question = "yes";
+          if (u.text.startsWith("Corrected search:"))
+            document.body.dataset.corrected = u.text;
+          say(u);
+        };
+      }, only);
+      await button("Start continuous voice").click();
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-question",
+        "yes",
+        {
+          timeout: 15000,
+        },
+      );
+      await expect(page.locator("body")).toHaveAttribute(
+        "data-corrected",
+        only ? /vegetarian idli chahie/i : /dosa ya idli/i,
+      );
+      // Synthetic catalog has dosa but no idli.
+      if (only)
+        await expect(page.locator(".answer")).toContainText(
+          /match nahi mila|No delivery matches|No eligible matches/i,
+        );
+      else
+        await expect(page.locator(".answer .dish").first()).toBeVisible({
+          timeout: 10000,
+        });
+      await expect(button("Start continuous voice")).toBeVisible();
+      expect(sent).toEqual([
+        expect.stringMatching(
+          only ? /vegetarian idli.*490/i : /dosa ya idli.*490/i,
+        ),
+      ]);
+    },
   );
-  await expect(page.locator(".answer .dish").first()).toBeVisible({
-    timeout: 10000,
-  });
-  await expect(button("Start continuous voice")).toBeVisible();
-  expect(sent).toEqual([expect.stringMatching(/dosa ya idli.*490/i)]);
-});

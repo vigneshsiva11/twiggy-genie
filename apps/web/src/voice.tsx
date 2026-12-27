@@ -1,4 +1,4 @@
-import { missingDish } from "./voice-repair";
+import { missingDish, supportedSearch } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, VolumeX } from "lucide-react";
 
@@ -64,7 +64,7 @@ import {
   voiceDecision,
   type Binding,
 } from "./voice-order";
-import { mealRead } from "../../../packages/contracts/src/meal-read";
+
 import type { Pending } from "./api";
 export function useVoice(
   active: boolean,
@@ -504,19 +504,20 @@ export function useVoice(
               return;
             }
           }
+          const proposal = supportedSearch(text);
           // The same complete, read-only grammar runs again on the server.
           // A draft decision never carries an order binding.
           if (
             spokenReview &&
             automatic.current &&
             !previewRef.current &&
-            mealRead(text)
+            proposal
           ) {
-            searchDraft.current = text;
+            searchDraft.current = proposal;
             setRecover({ text, versions: candidates, parts: captured });
             speak(
               "I heard: " +
-                text +
+                proposal +
                 ". If that is correct, say send search. Otherwise say discard.",
               playbackEpoch.current,
             );
@@ -635,7 +636,7 @@ export function useVoice(
           sessionRef.current === "running"
         ) {
           clearTimeout(quiet.current);
-          if (mealRead(text) || missingDish(text))
+          if (supportedSearch(text) || missingDish(text))
             quiet.current = setTimeout(() => {
               if (valid() && !stopping.current) stopRecording();
             }, 6000);

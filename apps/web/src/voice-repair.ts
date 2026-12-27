@@ -3,14 +3,7 @@ import { mealRead } from "../../../packages/contracts/src/meal-read";
 // Numbers are never aliases for food. Ask the speaker before replacing an
 // unexpected number between a diet and an alternative dish.
 export function missingDish(text: string) {
-  const normalized = text
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\bdelivery ke sath\b/gi, "delivery ke saath")
-    .replace(
-      /\bhai mat karna[.!।]?$/i,
-      "hai. Sirf options dikhao, cart mein kuch add mat karna.",
-    );
+  const normalized = reviewWording(text);
   const slot = /\b(veg|vegetarian) (\d{1,4}) (?:ya|or) ([a-z]+)\b/i;
   const found = slot.exec(normalized);
   if (!found) return;
@@ -55,4 +48,26 @@ export function missingDish(text: string) {
         return candidate;
     },
   };
+}
+
+// Produce a proposal only. The complete grammar must still accept it and
+// the speaker must hear and approve the resulting read-only search.
+export function reviewWording(text: string) {
+  return text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\bdelivery (charges )?ke sath\b/gi, "delivery $1ke saath")
+    .replace(
+      /\b(?:pahle|pehle) (?:sirf )?options? dikhao\b/gi,
+      "pehle sirf options dikhao",
+    )
+    .replace(
+      /\bhai mat karna[.!।]?$/i,
+      "hai. Sirf options dikhao, cart mein kuch add mat karna.",
+    );
+}
+export function supportedSearch(text: string) {
+  if (mealRead(text)) return text;
+  const proposal = reviewWording(text);
+  if (proposal.length <= 600 && mealRead(proposal)) return proposal;
 }
