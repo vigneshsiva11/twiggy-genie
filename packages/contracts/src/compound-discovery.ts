@@ -53,28 +53,63 @@ export function compoundDiscovery(text: string) {
     (!present.includes("option") && !present.includes("options"))
   )
     return;
-  const projected = present
-    .map((word, i) => {
-      if (word === "pahle") return "pehle";
-      if (word === "sath" && present[i - 1] === "ke") return "saath";
-      if (word === "achcha") return "achha";
-      if (
-        word === "se" &&
-        present[i + 1] === "just" &&
-        present[i + 2] === "karo"
-      )
-        return "";
-      if (
-        word === "just" &&
-        present[i - 1] === "se" &&
-        present[i + 1] === "karo"
-      )
-        return "suggest";
-      return word;
-    })
-    .filter(Boolean);
+  const projected = projectDiscovery(present);
   const read = mealRead(projected.join(" "));
   if (!read?.query || !read.filters.maxEta || !read.budget || !read.noAction)
     return;
   return read;
+}
+
+// Tolerate transcription noise only in two non-authorizing roles.
+// A recommendation verb is redundant when the user also asks to see options.
+// An object inside a prohibition can never supply an affirmative action.
+// No approximate matching of food, allergens, diet, quantities or money.
+function projectDiscovery(words: string[]) {
+  const result: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const prior = result.at(-1);
+    if (
+      (prior === "option" || prior === "options") &&
+      words[i + 1] === "karo" &&
+      word.length === 7 &&
+      [...word].filter((c, j) => c !== "suggest"[j]).length <= 1
+    ) {
+      i++;
+      continue;
+    }
+    if (word === "se" && words[i + 1] === "just" && words[i + 2] === "karo") {
+      result.push("suggest", "karo");
+      i += 2;
+      continue;
+    }
+    if (
+      ["meri", "mere"].includes(word) &&
+      ["permission", "approval"].includes(words[i + 1]) &&
+      words[i + 2] === "ke" &&
+      words[i + 3] === "bina"
+    ) {
+      const tail = words.slice(i + 4);
+      // The permission clause must end in an explicit prohibition. Fold
+      // word boundaries only inside its object, never in the request itself.
+      if (tail.at(-2) === "mat" && tail.at(-1) === "karna") {
+        const object = tail
+          .slice(0, tail.at(-3) === "bilkul" ? -3 : -2)
+          .join("");
+        if (
+          ["orderplace", "waterplace", "orderconfirm", "checkout"].includes(
+            object,
+          )
+        ) {
+          result.push("order", "place", "mat", "karna");
+          break;
+        }
+      }
+    }
+    if (word === "pahle") result.push("pehle");
+    else if (word === "sath" && prior === "ke") result.push("saath");
+    else if (word === "achcha") result.push("achha");
+    else result.push(word);
+  }
+  return result;
 }

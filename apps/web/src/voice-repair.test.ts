@@ -76,3 +76,29 @@ it("never auto-sends an unclear, sensitive or actionable long draft", async () =
   ])
     expect(directSearch(unsafe)).toBeUndefined();
 });
+
+it("requires the speaker to supply an unclear diet before proposing a search", async () => {
+  const { voiceRepair, directSearch } = await import("./voice-repair");
+  const q =
+    "Mujhe paneer ya paratha mein se koi achcha vajah dariyan option se just karo jo 40 mins ke andar deliver ho sake total budget ₹500 delivery ke sath hai pahle option dikhao agar bad mein men quantity ek karne ko bolun to kat update karna lekin meri permission ke bina order place bilkul mat karna";
+  expect(directSearch(q)).toBeUndefined();
+  const fix = voiceRepair(q);
+  expect(fix?.question).toContain("diet");
+  for (const ambiguous of [
+    "yes",
+    "confirm",
+    "non veg",
+    "add two",
+    "send search",
+  ])
+    expect(fix?.correct(ambiguous)).toBeUndefined();
+  expect(fix?.correct("vegetarian")).toBe(
+    q.replace("vajah dariyan", "vegetarian"),
+  );
+  expect(voiceRepair(q + " allergy hai")).toBeUndefined();
+  expect(
+    voiceRepair(
+      q.replace("vajah dariyan", "vegitarian").split("total budget")[0],
+    ),
+  ).toBeUndefined();
+});

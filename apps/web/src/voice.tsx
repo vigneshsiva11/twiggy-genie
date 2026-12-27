@@ -1,5 +1,5 @@
 import { compoundDiscovery } from "../../../packages/contracts/src/compound-discovery";
-import { directSearch, missingDish, supportedSearch } from "./voice-repair";
+import { directSearch, voiceRepair, supportedSearch } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, VolumeX } from "lucide-react";
 
@@ -77,7 +77,7 @@ export function useVoice(
   firstDish?: string,
 ) {
   const [spokenReview, setSpokenReview] = useState(false);
-  const repair = useRef<ReturnType<typeof missingDish>>(undefined);
+  const repair = useRef<ReturnType<typeof voiceRepair>>(undefined);
   const searchDraft = useRef<string | undefined>(undefined);
   const clarifyAdd = useRef<string | undefined>(undefined);
   const [recover, setRecover] = useState<{
@@ -99,7 +99,13 @@ export function useVoice(
   const mic = useRef<Recognition | null>(null);
   const audio = useRef<SpeechSynthesisUtterance | null>(null);
   const [language, choose] = useState("en-IN");
-  const [longRequest, setLongRequest] = useState(false);
+  // Remember only the capture preference in this tab. A reload must
+  // never restore microphone consent or a pending voice decision.
+  const [longPreference, setLongPreference] = useState(
+    () => sessionStorage.getItem("twiggy.longRequest") === "yes",
+  );
+  const [shortFollowUp, setShortFollowUp] = useState(false);
+  const longRequest = longPreference && !shortFollowUp;
   const [liveText, setLiveText] = useState("");
   const liveBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -183,6 +189,7 @@ export function useVoice(
     audible.current = active && (enabled || session === "running") && spoken;
   }, [active, enabled, spoken, session]);
   function sessionState(next: typeof session) {
+    if (next === "off") setShortFollowUp(false);
     if (next !== "running") {
       resetReview();
       armed.current = undefined;
@@ -442,7 +449,7 @@ export function useVoice(
               pending.current = true;
               // The long draft has been explicitly reviewed. Listen for short
               // selection, preview and approval turns for the rest of checkout.
-              setLongRequest(false);
+              setShortFollowUp(true);
               latestSend.current(search);
             } else {
               speak(
@@ -506,11 +513,11 @@ export function useVoice(
               !spokenReview && !lowConfidence && directSearch(text);
             if (searchText) {
               pending.current = true;
-              setLongRequest(false);
+              setShortFollowUp(true);
               latestSend.current(searchText);
               return;
             }
-            const problem = missingDish(text);
+            const problem = voiceRepair(text);
             if (problem) {
               repair.current = problem;
               setRecover({ text, versions: candidates, parts: captured });
@@ -653,7 +660,7 @@ export function useVoice(
             (spokenReview
               ? supportedSearch(text)
               : directSearch(text) || compoundDiscovery(text)) ||
-            missingDish(text)
+            voiceRepair(text)
           )
             quiet.current = setTimeout(() => {
               if (valid() && !stopping.current) stopRecording();
@@ -1070,7 +1077,14 @@ export function useVoice(
                     type="checkbox"
                     checked={longRequest}
                     disabled={session !== "off"}
-                    onChange={(e) => setLongRequest(e.target.checked)}
+                    onChange={(e) => {
+                      sessionStorage.setItem(
+                        "twiggy.longRequest",
+                        e.target.checked ? "yes" : "no",
+                      );
+                      setShortFollowUp(false);
+                      setLongPreference(e.target.checked);
+                    }}
                   />
                   Long request (50s)
                 </label>

@@ -882,29 +882,58 @@ for (const [dish, query] of [
     },
   );
 
-test("future edit stays in a reviewed discovery and never changes the cart", async ({
+for (const unclear of [false, true])
+  test(
+    "diet review=" +
+      unclear +
+      " future edit stays in a reviewed discovery and never changes the cart",
+    async ({ page }) => {
+      const button = await open(page, true, true);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/messages") && r.method() === "POST")
+          sent.push(r.postDataJSON().text);
+      });
+      const text =
+        "Mujhe dinner ke liye paneer ya paratha Mein Se Koi Achcha vegetarian option se just karo Jo 40 mins ke andar deliver ho sake total budget 500 rupees delivery Ke Sath Hai Pahle option dikhao Agar bad Mein men quantity Ek karne ko bolun to Kat update karna lekin Meri permission Ke Bina order place bilkul mat karna";
+      await page.getByLabel(/Long request/).check();
+      await page.evaluate(
+        ({ q, unclear }) => {
+          document.body.dataset.finishSpeech = "yes";
+          document.body.dataset.queue = JSON.stringify(
+            unclear
+              ? [
+                  q.replace("vegetarian", "vajah dariyan"),
+                  "confirm",
+                  "vegetarian",
+                  "send search",
+                  "stop",
+                ]
+              : [q, "send search", "stop"],
+          );
+        },
+        { q: text, unclear },
+      );
+      await button("Start continuous voice").click();
+      await expect(page.locator(".trace").first()).toContainText(
+        /search restaurants/i,
+        { timeout: 20000 },
+      );
+      await expect(page.locator(".answer")).toContainText("≤₹500");
+      await expect(page.locator(".answer")).toContainText("≤40 min");
+      await expect(button("Start continuous voice")).toBeVisible();
+      expect(sent).toEqual([text]);
+    },
+  );
+
+test("reload retains long capture preference but never restarts the microphone", async ({
   page,
 }) => {
   const button = await open(page, true, true);
-  const sent: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().endsWith("/messages") && r.method() === "POST")
-      sent.push(r.postDataJSON().text);
-  });
-  const text =
-    "Mujhe dinner ke liye paneer ya paratha Mein Se Koi Achcha vegetarian option se just karo Jo 40 mins ke andar deliver ho sake total budget 500 rupees delivery Ke Sath Hai Pahle option dikhao Agar bad Mein men quantity Ek karne ko bolun to Kat update karna lekin Meri permission Ke Bina order place bilkul mat karna";
   await page.getByLabel(/Long request/).check();
-  await page.evaluate((q) => {
-    document.body.dataset.finishSpeech = "yes";
-    document.body.dataset.queue = JSON.stringify([q, "send search", "stop"]);
-  }, text);
-  await button("Start continuous voice").click();
-  await expect(page.locator(".trace").first()).toContainText(
-    /search restaurants/i,
-    { timeout: 20000 },
-  );
-  await expect(page.locator(".answer")).toContainText("≤₹500");
-  await expect(page.locator(".answer")).toContainText("≤40 min");
+  await page.reload();
   await expect(button("Start continuous voice")).toBeVisible();
-  expect(sent).toEqual([text]);
+  await button("Voice settings").click();
+  await expect(page.getByLabel(/Long request/)).toBeChecked();
+  await expect(button("Stop session")).toHaveCount(0);
 });

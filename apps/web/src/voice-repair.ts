@@ -99,3 +99,29 @@ export function directSearch(text: string) {
   )
     return proposal;
 }
+
+// Recognition can split the diet into unrelated sounds. Never infer diet
+// from them. Require the speaker to supply it, then review the full draft.
+export function voiceRepair(text: string) {
+  const dish = missingDish(text);
+  if (dish) return dish;
+  const unclear = /\b(?:vajah dariyan|vegitarian)(?= options? )/i;
+  if (!unclear.test(text)) return;
+  const proposal = text.replace(unclear, "vegetarian");
+  const read = compoundDiscovery(proposal);
+  if (
+    !read ||
+    !("diet" in read) ||
+    read.diet !== "veg" ||
+    !read.noAction ||
+    proposal.length > 600
+  )
+    return;
+  return {
+    question:
+      "I couldn't verify the diet. Say vegetarian if that is correct, or discard to start again. Nothing sent.",
+    correct(answer: string) {
+      if (/^(?:vegetarian|veg)[.!]?$/i.test(answer.trim())) return proposal;
+    },
+  };
+}

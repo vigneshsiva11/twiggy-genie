@@ -125,4 +125,22 @@ export const compoundCases = [
     440,
     38,
   ],
+  [
+    "Mujhe dinner ke liye paneer ya paratha Mein Se Koi Achcha vegetarian option se just karo Jo 40 minutes ke andar deliver ho sake total budget ₹500 delivery Ke Sath Hai Pahle option dikhao Agar bad Mein men quantity Ek karne ko bolun to Kat update karna lekin Mere permission Ke Bina waterplace bilkul mat karna",
+    ["paneer", "paratha"],
+    500,
+    40,
+  ],
+  [
+    "Mujhe dinner ke liye paneer ya paratha Mein Se Koi Achcha vegetarian option se just karo Jo 40 minutes ke andar deliver ho sake total budget ₹500 delivery Ke Sath Hai Pahle option dikhao Agar baad Mein main quantity Ek karne ko bolun to Kat update karna lekin Mere permission Ke Bina waterplace bilkul mat karna",
+    ["paneer", "paratha"],
+    500,
+    40,
+  ],
+  [
+    "Mujhe dinner ke liye paneer ya paratha Mein Se Koi Achha vegetarian option suggust karo Jo 40 mins ke andar deliver ho sake total budget ₹500 delivery Ke Sath Hai Pahle option dikhao Agar bad Mein main quantity Ek karne ko bolun toh cart update karna lekin Meri permission Ke Bina order place bilkul mat karna",
+    ["paneer", "paratha"],
+    500,
+    40,
+  ],
 ];
