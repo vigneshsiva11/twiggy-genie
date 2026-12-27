@@ -990,8 +990,9 @@ nav button[aria-current] {
 .review-bar {
   justify-content: flex-end;
 }
-.review-bar strong {
-  flex: 1;
+.review-bar > strong {
+  /* Reserve space for the warning before flex packs actions onto its line. */
+  flex: 1 1 220px;
 }
 .review-bar button {
   flex-shrink: 0;
@@ -1049,7 +1050,7 @@ nav button[aria-current] {
     padding: 8px;
     gap: 4px;
   }
-  .review-bar strong {
+  .review-bar > strong {
     flex-basis: 100%;
   }
   .review-bar button {

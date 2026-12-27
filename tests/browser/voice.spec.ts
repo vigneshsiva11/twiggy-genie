@@ -305,12 +305,23 @@ test("voice review and send are visible together on short and narrow screens", a
   await button("Stop").click();
   for (const [width, height] of [
     [1280, 600],
+    [781, 560],
     [820, 560],
     [390, 670],
     [360, 560],
     [667, 375],
   ]) {
     await page.setViewportSize({ width, height });
+    // Wider system fonts must wrap the actions, not squeeze the warning
+    // into a vertical strip that pushes the transcript out of the window.
+    await page.evaluate((wide) => {
+      document.body.style.letterSpacing = wide ? "1.5px" : "";
+    }, width === 781);
+    await expect
+      .poll(() =>
+        page.locator(".review-bar > strong").evaluate((el) => el.clientWidth),
+      )
+      .toBeGreaterThanOrEqual(200);
     const draft = page.getByLabel("Message Genie");
     await expect(draft).toHaveValue("add D0002");
     await expect(draft).toBeInViewport({ ratio: 1 });
