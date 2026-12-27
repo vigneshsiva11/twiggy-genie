@@ -394,9 +394,6 @@ dialog {
 dialog::backdrop {
   background: #102b2380;
 }
-dialog > button {
-  float: right;
-}
 @media (max-width: 950px) {
   .shell {
     grid-template-columns: 145px minmax(0, 1fr) 280px;
@@ -471,13 +468,6 @@ dialog > button {
   .paper,
   .answer {
     padding: 14px;
-  }
-  form.row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-  }
-  form.row input {
-    grid-column: 1/-1;
   }
 }
 
@@ -971,8 +961,8 @@ nav button[aria-current] {
   grid-template-columns: auto minmax(0, 1fr);
 }
 .chat-input:has([aria-expanded="false"]) .voice button {
-  height: 54px;
-  border-radius: 17px;
+  min-height: 44px;
+  border-radius: 12px;
 }
 .composer {
   border-radius: 18px;
@@ -1006,9 +996,15 @@ nav button[aria-current] {
 .review-bar button {
   flex-shrink: 0;
 }
-@media (min-width: 781px) and (max-width: 1000px) {
+@media (min-width: 781px) and (max-width: 1100px) {
+  nav {
+    padding-inline: 8px;
+  }
+  aside {
+    padding-inline: 12px;
+  }
   .shell {
-    grid-template-columns: 90px minmax(0, 1fr) 255px;
+    grid-template-columns: 94px minmax(0, 1fr) clamp(255px, 28vw, 300px);
   }
   nav button {
     flex-direction: column;
@@ -1027,16 +1023,9 @@ nav button[aria-current] {
     max-height: min(82dvh, var(--view-height, 100dvh));
     margin: auto 0 0;
     border-radius: 24px 24px 0 0;
-    padding: 18px 18px max(22px, env(safe-area-inset-bottom));
+    padding: 0 16px max(22px, env(safe-area-inset-bottom));
     overscroll-behavior: contain;
     color: var(--green);
-  }
-  dialog > button {
-    position: sticky;
-    top: 0;
-    margin-left: auto;
-    display: flex;
-    z-index: 1;
   }
   nav button:last-child {
     margin: 0;
@@ -1224,7 +1213,7 @@ nav button[aria-current] {
   display: block;
   line-height: 1.55;
 }
-.dish small span:not(.venue) {
+.dish small .quote {
   display: block;
   font-weight: 600;
   color: #235a3c;
@@ -1289,4 +1278,224 @@ dialog[open] {
   background: #edf6ef;
   padding: 6px 10px;
   border-radius: 10px;
+}
+
+/* Let the center column, rather than the whole browser, determine card fit. */
+.explore {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.search-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(145px, 29%) max-content;
+  gap: 12px;
+  align-items: end;
+}
+.search-bar label {
+  min-width: 0;
+}
+.search-bar input[type="search"],
+.search-bar select,
+.search-bar button {
+  height: 48px;
+  border-radius: 13px;
+}
+.search-bar button {
+  padding-inline: 19px;
+  white-space: nowrap;
+}
+.search-summary {
+  font-size: 14px;
+  color: #496457;
+}
+.restaurants {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.restaurant h3 {
+  display: block;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+.restaurant > small {
+  color: #496457;
+}
+.restaurant .dish {
+  gap: 8px;
+}
+.restaurant .dish button {
+  padding-inline: 10px;
+}
+.dish-meta {
+  display: block;
+  margin-top: 3px;
+}
+.dish small .quote {
+  margin-top: 2px;
+}
+@container (max-width: 520px) {
+  .search-bar {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 10px;
+  }
+  .search-bar label:first-child {
+    grid-column: 1/-1;
+  }
+  .restaurants {
+    gap: 12px;
+  }
+}
+nav {
+  min-height: 0;
+  overflow-y: auto;
+}
+nav button[aria-current="page"] {
+  color: #103f2e;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #c7dfc1;
+}
+header button,
+.notice button,
+.cart-head button,
+.line button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.cart-head h2 {
+  flex: 1;
+}
+.cart-head button {
+  padding: 8px;
+}
+.basket .line .chips {
+  gap: 4px;
+}
+.basket .line .row {
+  margin-top: 4px;
+}
+.basket .line {
+  margin-top: 0;
+  padding-bottom: 0;
+}
+.basket .empty {
+  margin: 8px 0;
+}
+dialog .cart-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+dialog .cart-head h2 {
+  font-size: 27px;
+}
+dialog .basket {
+  gap: 12px;
+}
+dialog > [role="status"] {
+  padding: 12px 0;
+}
+.voice > button,
+.voice > select {
+  min-width: 44px;
+}
+.voice [aria-expanded="true"] {
+  background: #e5f0df;
+}
+@media (max-width: 620px), (min-width: 781px) and (max-width: 960px) {
+  .voice .voice-detail {
+    display: none;
+  }
+  .voice > button[aria-label="Voice settings"] {
+    padding: 8px;
+  }
+  .voice > select {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+  .voice > button[aria-label="Start continuous voice"] {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .voice {
+    column-gap: 6px;
+  }
+}
+@media (max-width: 780px) {
+  nav {
+    border-right: 0;
+  }
+  .basket .line .chips {
+    gap: 8px;
+  }
+  .empty {
+    padding: 18px;
+  }
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 380px) {
+  .composer .primary {
+    padding-inline: 8px;
+  }
+  .composer input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+}
+.checkout {
+  gap: 9px;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.checkout summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: #36594c;
+  padding-block: 5px;
+}
+.checkout h3 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.checkout .primary,
+.paper .chips button,
+.paper .chips label {
+  min-height: 44px;
+}
+.paper .chips label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.paper .chips input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 780px) {
+  .checkout {
+    font-size: 15px;
+    gap: 7px;
+  }
+  .checkout summary {
+    padding-block: 9px;
+  }
+}
+@media (max-width: 380px) {
+  .content:has(.checkout) {
+    padding-bottom: 8px;
+  }
+  .checkout {
+    padding: 10px 12px;
+    gap: 6px;
+  }
 }

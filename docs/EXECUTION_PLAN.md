@@ -236,3 +236,7 @@ M6B.8 accepted with the recorded speech limitations. M6C covers the deployed SDK
 4. Prepare a short real-app demo showing filtering, price, cart correction, trusted preview, approval, tracking, cancellation and one safe refusal. Hide secrets and addresses. Verify whether the form asks for a video. The public rules separately describe a one-attempt 15–20 minute camera and microphone walkthrough covering design, failures, fixes and AI use.
 5. Include [MCP](https://twiggy-genie-api-o9nn.onrender.com/mcp) and the developer guide. Obtain a fresh token via POST /api/eval/token with city, diet, allergens and budget. Use it as an Authorization Bearer credential over Streamable HTTP. Keep it out of recordings and submission text.
 6. Recheck HTTPS, health, readiness, authenticated discovery, CI and frontend against the intended revision in a fresh session. Keep the live link available through January 31. The owner reviews and submits, retains the receipt and completes the official walkthrough.
+
+## M6D · Explore and responsive navigation
+
+After M6C acceptance, verify the deployed customer interface before demo preparation. Keep the same commerce, voice lifecycle and MCP contracts. Compare the same five viewports across authentication, discovery, conversation, settings, cart and simulated checkout. Require a fresh production check after Vercel publishes the frontend. M7 still requires approval.

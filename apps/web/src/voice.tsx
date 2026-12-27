@@ -2,7 +2,7 @@ import { reviewedAlternative } from "../../../packages/contracts/src/alternative
 import { compoundDiscovery } from "../../../packages/contracts/src/compound-discovery";
 import { directSearch, voiceRepair, supportedSearch } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, VolumeX } from "lucide-react";
+import { Mic, Square, VolumeX, SlidersHorizontal } from "lucide-react";
 
 type Candidate = { transcript: string; confidence?: number };
 interface Recognition {
@@ -1004,6 +1004,7 @@ export function useVoice(
             <button
               type="button"
               disabled={blocked || occupied || installing}
+              aria-label="Start continuous voice"
               onClick={() => {
                 allow(true);
                 enable(false);
@@ -1011,7 +1012,10 @@ export function useVoice(
                 sessionState("running");
               }}
             >
-              <Mic size={16} /> Start continuous voice
+              <Mic size={16} />
+              <span>
+                Start <span className="voice-detail">continuous </span>voice
+              </span>
             </button>
             <select
               aria-label="Speech language"
@@ -1032,9 +1036,12 @@ export function useVoice(
           <button
             type="button"
             aria-expanded={enabled}
+            aria-label="Voice settings"
+            title="Voice settings"
             onClick={() => enable(!enabled)}
           >
-            Voice settings
+            <SlidersHorizontal size={16} />
+            <span className="voice-detail">Voice settings</span>
           </button>
         )}
         {session === "running" && recording && longRequest && (

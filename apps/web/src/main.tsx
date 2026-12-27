@@ -4,6 +4,7 @@ import {
   Sparkles,
   ShoppingBag,
   Compass,
+  Search,
   UserRound,
   LogOut,
   MessageCircle,
@@ -340,7 +341,7 @@ function Workspace({
     [snap, setSnap] = useState<Snapshot>();
   const { id, token, lines, retry } = session;
   const path = "genie/conversations/" + id;
-  const [tab, go] = useState<Tab>("Chat"),
+  const [tab, setTab] = useState<Tab>("Chat"),
     [panel, open] = useState(false),
     [busy, wait] = useState(false),
     [notice, tell] = useState(""),
@@ -384,7 +385,41 @@ function Workspace({
     };
   }, []);
   const [results, show] = useState<Restaurant[]>();
+  const [query, setQuery] = useState("");
+  const [city, setCity] = useState<string>();
+  const [searching, setSearching] = useState(false);
   const history = useRef<HTMLDivElement>(null);
+  const exploreTop = useRef(0);
+  function go(next: Tab) {
+    if (next === tab) return;
+    window.history.pushState({ section: next }, "");
+    setTab(next);
+  }
+  useEffect(() => {
+    // Only the section belongs in browser history. Never persist a proof or cart there.
+    window.history.replaceState({ section: "Chat" }, "");
+    function restore(event: PopStateEvent) {
+      const section = event.state?.section;
+      open(false);
+      setTab(section === "Explore" || section === "Profile" ? section : "Chat");
+    }
+    const desktop = window.matchMedia("(min-width: 781px)");
+    function closeSheet() {
+      if (desktop.matches) open(false);
+    }
+    desktop.addEventListener("change", closeSheet);
+    window.addEventListener("popstate", restore);
+    return () => {
+      desktop.removeEventListener("change", closeSheet);
+      window.removeEventListener("popstate", restore);
+    };
+  }, []);
+  const previousTab = useRef(tab);
+  useLayoutEffect(() => {
+    if (previousTab.current !== tab)
+      history.current?.focus({ preventScroll: true });
+    previousTab.current = tab;
+  }, [tab]);
   const following = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
   function jump() {
@@ -451,7 +486,7 @@ function Workspace({
     const el = history.current;
     if (!el) return;
     if (tab !== "Chat" || !hasTurns) {
-      el.scrollTop = 0;
+      el.scrollTop = tab === "Explore" ? exploreTop.current : 0;
       following.current = true;
       setShowLatest(false);
       return;
@@ -510,6 +545,9 @@ function Workspace({
   function save(url: string, method: string, body?: object) {
     return run(async () => {
       await api(url, token, method, body);
+      // A previous quote or list may no longer match the saved profile or address.
+      show(undefined);
+      setCity(undefined);
       tell("Saved. Request a new preview if you edited an order detail.");
     });
   }
@@ -711,16 +749,18 @@ function Workspace({
             {d.restaurant_name && (
               <span className="venue">{d.restaurant_name}</span>
             )}
-            {d.id} · ₹{d.price}
+            <span className="dish-meta">
+              {d.id} · ₹{d.price}
+              {d.city && " · " + d.city}
+              {d.eta_minutes !== undefined &&
+                " · Est. " + d.eta_minutes + " min"}
+            </span>
             {d.delivered_total_rupees != null && (
-              <span>
-                {" "}
-                · ₹{d.delivered_total_rupees} delivered for{" "}
+              <span className="quote">
+                ₹{d.delivered_total_rupees} delivered for{" "}
                 {d.quoted_quantity ?? 1} (₹{d.delivery_fee_rupees} delivery)
               </span>
             )}
-            {d.city && " · " + d.city}
-            {d.eta_minutes !== undefined && " · Est. " + d.eta_minutes + " min"}
           </small>
         </div>
         <button
@@ -736,7 +776,7 @@ function Workspace({
   }
   const basket = (
     <div className="stack basket" aria-busy={busy}>
-      <div className="row">
+      <div className="row cart-head">
         <h2>Your cart</h2>
         <button
           aria-label="Refresh cart"
@@ -744,8 +784,16 @@ function Workspace({
           disabled={busy}
         >
           <RefreshCw size={16} />
-          {busy && " Updating…"}
         </button>
+        {panel && (
+          <button
+            className="mobile"
+            aria-label="Close cart"
+            onClick={() => open(false)}
+          >
+            <X size={19} />
+          </button>
+        )}
       </div>
       {!count ? (
         <div className="empty">
@@ -940,7 +988,7 @@ function Workspace({
           <ShoppingBag size={18} /> Cart ({count})
         </button>
       </header>
-      <nav>
+      <nav aria-label="Main">
         {(
           [
             ["Chat", MessageCircle],
@@ -975,6 +1023,13 @@ function Workspace({
           <div
             ref={history}
             className="scroll"
+            onScroll={
+              tab === "Explore"
+                ? (e) => {
+                    exploreTop.current = e.currentTarget.scrollTop;
+                  }
+                : undefined
+            }
             role="region"
             aria-label={
               tab === "Chat" ? "Conversation history" : tab + " content"
@@ -991,66 +1046,98 @@ function Workspace({
                   />
                 </fieldset>
               ) : tab === "Explore" ? (
-                <div className="stack">
-                  <h2>Explore restaurants</h2>
+                <section className="explore" aria-labelledby="explore-title">
+                  <h2 id="explore-title">Explore restaurants</h2>
                   <form
-                    className="row"
+                    className="search-bar"
+                    role="search"
                     onSubmit={(e) => {
                       e.preventDefault();
                       const params = new URLSearchParams();
-                      new FormData(e.currentTarget).forEach((v, k) => {
-                        if (String(v).trim()) params.set(k, String(v).trim());
-                      });
+                      if (query.trim()) params.set("q", query.trim());
+                      const filter = city ?? address?.city;
+                      if (filter) params.set("city", filter);
+                      if (busy || searching) return;
+                      setSearching(true);
+                      show(undefined);
+                      if (history.current) history.current.scrollTop = 0;
                       void run(async () => {
-                        show(undefined);
-                        show(
-                          (
-                            await api<{ items: Restaurant[] }>(
-                              "restaurants?" + params,
-                              token,
-                            )
-                          ).items,
+                        const page = await api<{ items: Restaurant[] }>(
+                          "restaurants?" + params,
+                          token,
                         );
-                      });
+                        show(page.items);
+                      }).finally(() => setSearching(false));
                     }}
                   >
-                    <input
-                      name="q"
-                      aria-label="Dish or restaurant"
-                      placeholder="Dish or restaurant"
-                    />
-                    <select
-                      name="city"
-                      aria-label="Filter city"
-                      defaultValue={address?.city ?? ""}
-                    >
-                      <option value="">All cities</option>
-                      {[
-                        "Bengaluru",
-                        "Mumbai",
-                        "Delhi",
-                        "Hyderabad",
-                        "Chennai",
-                        "Pune",
-                      ].map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </select>
+                    <label>
+                      Dish or restaurant
+                      <input
+                        name="q"
+                        type="search"
+                        value={query}
+                        disabled={searching}
+                        onChange={(e) => {
+                          setQuery(e.target.value);
+                          show(undefined);
+                        }}
+                        placeholder="Search by name"
+                      />
+                    </label>
+                    <label>
+                      City
+                      <select
+                        name="city"
+                        aria-label="Filter city"
+                        value={city ?? address?.city ?? ""}
+                        disabled={searching}
+                        onChange={(e) => {
+                          setCity(e.target.value);
+                          show(undefined);
+                        }}
+                      >
+                        <option value="">All cities</option>
+                        {[
+                          "Bengaluru",
+                          "Mumbai",
+                          "Delhi",
+                          "Hyderabad",
+                          "Chennai",
+                          "Pune",
+                        ].map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </label>
                     <button className="primary" disabled={busy}>
+                      <Search size={17} />
                       Search
                     </button>
                   </form>
-                  {results?.length === 0 && <p>No eligible matches.</p>}
-                  {results?.map((r) => (
-                    <article key={r.id} className="paper">
-                      <h3>{r.name}</h3>
-                      <small>
-                        {r.city} · {r.cuisine} · {r.eta_minutes} min
-                      </small>
-                      {r.dishes.map((d, i) => choice(d, i))}
-                    </article>
-                  ))}
-                </div>
+                  <div role="status" className="search-summary">
+                    {searching
+                      ? "Finding restaurants…"
+                      : results === undefined
+                        ? "Search by name or leave it blank to browse all eligible restaurants."
+                        : results.length === 0
+                          ? "No eligible matches. Try a different dish or city."
+                          : results.length +
+                            (results.length === 1
+                              ? " restaurant shown"
+                              : " restaurants shown")}
+                  </div>
+                  <div className="restaurants">
+                    {results?.map((r) => (
+                      <article key={r.id} className="paper restaurant">
+                        <h3>{r.name}</h3>
+                        <small>
+                          {r.city} · {r.cuisine} · {r.eta_minutes} min
+                        </small>
+                        {r.dishes.map((d, i) => choice(d, i))}
+                      </article>
+                    ))}
+                  </div>
+                </section>
               ) : (
                 <>
                   {!lines.length && (
@@ -1129,7 +1216,7 @@ function Workspace({
                   )}
                   {pending && !blocked && (
                     <form
-                      className="paper stack"
+                      className="paper stack checkout"
                       key={pending.confirmationId + pending.step}
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -1171,11 +1258,13 @@ function Workspace({
                         {address?.address_line}, {address?.city}
                       </p>
                       <small>
-                        Preview ID · {pending.confirmationId}
-                        <br />
                         Simulated order · Expires{" "}
                         {new Date(pending.expiresAt).toLocaleTimeString()}
                       </small>
+                      <details>
+                        <summary>Preview ID</summary>
+                        <small>{pending.confirmationId}</small>
+                      </details>
                       {pending.cartVersion !== cart.version ||
                       pending.addressId !== address?.id ||
                       pending.total !== cart.payable_rupees ||
@@ -1284,9 +1373,6 @@ function Workspace({
       <dialog ref={dialog} onClose={() => open(false)} aria-label="Mobile cart">
         {panel && (
           <>
-            <button aria-label="Close cart" onClick={() => open(false)}>
-              <X />
-            </button>
             {notice && <p role="status">{notice}</p>}
             {basket}
           </>
