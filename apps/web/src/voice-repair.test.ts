@@ -59,3 +59,20 @@ it.each([
   expect(missingDish(transcript + " peanut allergy")).toBeUndefined();
   expect(missingDish(transcript + " add 2")).toBeUndefined();
 });
+
+it("never auto-sends an unclear, sensitive or actionable long draft", async () => {
+  const { directSearch } = await import("./voice-repair");
+  const q =
+    "Mujhe vegetarian rice chahiye budget 350 delivery ke sath hai 32 minutes ke andar pehle options dikhao";
+  expect(directSearch(q)).toBeTruthy();
+  for (const unsafe of [
+    q + " add two",
+    q + " peanut se allergy hai",
+    q + " order place mat karna",
+    q.replace("rice", "200 ya rice"),
+    q.replace("pehle options dikhao", "mat karna"),
+    q.replace("rice", "rice bina onion"),
+    q + " confirm",
+  ])
+    expect(directSearch(unsafe)).toBeUndefined();
+});

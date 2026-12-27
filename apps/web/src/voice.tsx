@@ -1,4 +1,4 @@
-import { missingDish, supportedSearch } from "./voice-repair";
+import { directSearch, missingDish, supportedSearch } from "./voice-repair";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, VolumeX } from "lucide-react";
 
@@ -396,7 +396,12 @@ export function useVoice(
               lowConfidence ||
               captured.length !== 1 ||
               !captured[0].every(
-                (a) => correction.correct(a.transcript) === corrected,
+                (a) =>
+                  correction.correct(a.transcript) === corrected ||
+                  // An incomplete "only" cannot select a different dish.
+                  // This proposes a draft. Sending still requires spoken review.
+                  (/^only\s/i.test(text) &&
+                    /^only$/i.test(a.transcript.trim())),
               )
             ) {
               speak(
@@ -495,7 +500,15 @@ export function useVoice(
             latestSend.current(text, bound);
             return;
           }
-          if (spokenReview && automatic.current && !previewRef.current) {
+          if (automatic.current && !previewRef.current) {
+            const searchText =
+              !spokenReview && !lowConfidence && directSearch(text);
+            if (searchText) {
+              pending.current = true;
+              setLongRequest(false);
+              latestSend.current(searchText);
+              return;
+            }
             const problem = missingDish(text);
             if (problem) {
               repair.current = problem;
@@ -628,15 +641,17 @@ export function useVoice(
         }
         candidates = [...choices];
         // Some continuous recognizers omit speechend between final segments.
-        // End only a complete read-only draft after a quiet interval, never send it.
+        // End only a bounded discovery or a repair question after a quiet interval.
         if (
           current.continuous &&
-          spokenReview &&
           automatic.current &&
           sessionRef.current === "running"
         ) {
           clearTimeout(quiet.current);
-          if (supportedSearch(text) || missingDish(text))
+          if (
+            (spokenReview ? supportedSearch(text) : directSearch(text)) ||
+            missingDish(text)
+          )
             quiet.current = setTimeout(() => {
               if (valid() && !stopping.current) stopRecording();
             }, 6000);

@@ -787,10 +787,13 @@ for (const only of [true, false])
       await page.getByLabel(/Read back supported/).check();
       await page.getByLabel(/Long request/).check();
       await page.evaluate((only) => {
+        document.body.dataset.alternatives = JSON.stringify({
+          "only idli": ["only"],
+        });
         document.body.dataset.finishSpeech = "yes";
         document.body.dataset.queue = JSON.stringify([
           "Mujhe dinner ke liye vegetarian 200 ya Idli chahie Jo 40 mins ke andar deliver ho sake total budget 490 delivery Ke Sath Hai " +
-            (only ? "Pahle option dikhao" : "mat karna"),
+            (only ? "Pahle option" : "mat karna"),
           "confirm",
           only ? "only idli" : "Dosa",
           "send search",
@@ -833,5 +836,48 @@ for (const only of [true, false])
           only ? /vegetarian idli.*490/i : /dosa ya idli.*490/i,
         ),
       ]);
+    },
+  );
+
+for (const [dish, query] of [
+  [
+    "dosa",
+    "Mujhe dinner ke liye vegetarian dosa ya Idli chahie Jo 40 mins ke andar deliver ho sake total budget 490 delivery Ke Sath Hai Pahle option dikhao",
+  ],
+  [
+    "biryani",
+    "Kal lunch ke liye veg biryani chahiye jo 45 minutes ke andar deliver ho sake total budget 510 delivery ke saath hai pehle options dikhao",
+  ],
+  [
+    "paneer",
+    "Aaj dinner ke liye paneer ya paratha dikhao vegetarian hoon budget 560 including delivery 35 minutes ke andar sirf options dikhao",
+  ],
+  [
+    "rice",
+    "Mujhe rice ya pulao chahiye delivery ke sath budget 450 hai 38 minutes ke andar pehle option dikhao cart mein kuch add mat karna",
+  ],
+] as const)
+  test(
+    "clear long discovery without a second send command: " + dish,
+    async ({ page }) => {
+      const button = await open(page, true, true);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/messages") && r.method() === "POST")
+          sent.push(r.postDataJSON().text);
+      });
+      await page.getByLabel(/Long request/).check();
+      await page.evaluate((q) => {
+        document.body.dataset.finishSpeech = "yes";
+        document.body.dataset.queue = JSON.stringify([q, "stop"]);
+      }, query);
+      await button("Start continuous voice").click();
+      await expect(page.locator(".trace").first()).toContainText(
+        /search restaurants/i,
+        { timeout: 20000 },
+      );
+      await expect(button("Start continuous voice")).toBeVisible();
+      expect(sent).toHaveLength(1);
+      expect(sent[0].toLowerCase()).toContain(dish);
     },
   );

@@ -3,7 +3,10 @@ import { mealRead } from "../../../packages/contracts/src/meal-read";
 // Numbers are never aliases for food. Ask the speaker before replacing an
 // unexpected number between a diet and an alternative dish.
 export function missingDish(text: string) {
-  const normalized = reviewWording(text);
+  // A clipped ending is only usable for a question, never direct submission.
+  const normalized = reviewWording(
+    text.replace(/\b(pahle|pehle) options?[.!]?$/i, "pehle options dikhao"),
+  );
   const slot = /\b(veg|vegetarian) (\d{1,4}) (?:ya|or) ([a-z]+)\b/i;
   const found = slot.exec(normalized);
   if (!found) return;
@@ -70,4 +73,28 @@ export function supportedSearch(text: string) {
   if (mealRead(text)) return text;
   const proposal = reviewWording(text);
   if (proposal.length <= 600 && mealRead(proposal)) return proposal;
+}
+
+// Only complete, unambiguous discovery can skip optional readback.
+// A clipped prohibition reconstructed by reviewWording always needs review.
+export function directSearch(text: string) {
+  if (
+    !/\b(?:dikhao|suggest karo)\b/i.test(text) ||
+    /\b(?:order|confirm|approval|quantity|update|remove|change|allerg\w*|peanuts?|jain|avoid|bina)\b/i.test(
+      text,
+    ) ||
+    /\bhai mat karna[.!।]?$/i.test(text)
+  )
+    return;
+  const proposal = supportedSearch(text);
+  if (!proposal || proposal.length > 600) return;
+  const read = mealRead(proposal);
+  if (
+    read?.noAction &&
+    read.query &&
+    read.includesFees &&
+    read.filters.maxEta &&
+    read.budget
+  )
+    return proposal;
 }
