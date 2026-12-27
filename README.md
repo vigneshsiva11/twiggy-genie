@@ -76,7 +76,7 @@ Evidence for [revision 3eaabd7](https://github.com/vigneshsiva11/twiggy-genie/co
 | Multilingual discovery | 110 submissions across 54 cases | 86 menus, 18 independently checked empty results, 6 allergy clarifications. Typed and voice-source replays use PostgreSQL and MCP. |
 | Live Gemini | Two aligned searches in two probes | Local authenticated execution with the live provider. Too small to estimate general accuracy. |
 | Browser automation | 44 passed | Includes simulated speech, rejection, relistening and trusted checkout |
-| Human microphone | Long Hinglish speech reached a grounded menu | Playback and restart observed on separate turns. A single uninterrupted spoken checkout remains pending. |
+| Human microphone | Long Hinglish speech reached a grounded menu | A later [voice update](https://github.com/vigneshsiva11/twiggy-genie/commit/16b578f70a5ca2e538fb241339081c36e1fe87c5) recorded relistening, spoken approval and microphone shutdown. Cart and preview required clicks. Uninterrupted checkout remains pending. |
 
 [Verification matrix](docs/TEST_MATRIX.md) · [Voice checks](docs/VOICE_CHECKS.md) · [Organizer evaluation method](evaluation/official.spec.mjs)
 

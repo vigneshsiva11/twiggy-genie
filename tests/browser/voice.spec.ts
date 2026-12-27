@@ -1051,3 +1051,42 @@ test("two zero-confidence search decisions pause without losing the original mea
   await expect(page.locator("body")).toHaveAttribute("data-starts", "3");
   expect(sends).toBe(0);
 });
+
+for (const decision of ["हाँ", "नहीं"])
+  test(
+    "Hindi conflicting choices need separate consent for the cart and preview " +
+      decision,
+    async ({ page }) => {
+      const button = await open(page, true, true);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/messages") && r.method() === "POST")
+          sent.push(r.postDataJSON().text);
+      });
+      await page.evaluate((answer) => {
+        document.body.dataset.finishSpeech = "yes";
+        document.body.dataset.alternatives = JSON.stringify({
+          "पहले वाला ऐड करो": ["दूसरा वाला ऐड करो"],
+          "ऑर्डर प्रीव्यू दिखाओ": ["ऑर्डर कन्फर्म करो"],
+        });
+        document.body.dataset.queue = JSON.stringify([
+          "show dosa",
+          "पहले वाला ऐड करो",
+          answer,
+          "ऑर्डर प्रीव्यू दिखाओ",
+          answer,
+          "stop",
+        ]);
+      }, decision);
+      await button("Start continuous voice").click();
+      await expect(page.locator("body")).toHaveAttribute("data-starts", "6", {
+        timeout: 18000,
+      });
+      await expect(button("Start continuous voice")).toBeVisible();
+      expect(sent).toEqual(
+        decision === "हाँ"
+          ? ["show dosa", expect.stringMatching(/^add D/), "preview order"]
+          : ["show dosa"],
+      );
+    },
+  );

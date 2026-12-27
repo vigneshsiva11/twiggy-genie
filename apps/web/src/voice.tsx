@@ -81,7 +81,9 @@ export function useVoice(
   const repair = useRef<ReturnType<typeof voiceRepair>>(undefined);
   const failedReviews = useRef(0);
   const searchDraft = useRef<string | undefined>(undefined);
-  const clarifyAdd = useRef<string | undefined>(undefined);
+  const clarifyCommand = useRef<
+    { kind: "add"; dish: string } | { kind: "preview" } | undefined
+  >(undefined);
   const [recover, setRecover] = useState<{
     text: string;
     versions: string[];
@@ -91,7 +93,7 @@ export function useVoice(
     failedReviews.current = 0;
     repair.current = undefined;
     searchDraft.current = undefined;
-    clarifyAdd.current = undefined;
+    clarifyCommand.current = undefined;
     setRecover(undefined);
   }
   const armed = useRef<Binding | undefined>(undefined);
@@ -476,22 +478,32 @@ export function useVoice(
             }
             return;
           }
-          const proposed = clarifyAdd.current;
+          const proposed = clarifyCommand.current;
           if (proposed) {
             resetReview();
-            const yes = /^(?:yes|yes add it|haan|हाँ|हां)[.!।]?$/iu;
+            const yes =
+              proposed.kind === "add"
+                ? /^(?:yes|yes add it|haan|हाँ|हां)[.!।]?$/iu
+                : /^(?:yes|haan|हाँ|हां)[.!।]?$/iu;
             if (
               !previewRef.current &&
-              proposed === firstDish &&
+              !armed.current &&
+              (proposed.kind === "preview" || proposed.dish === firstDish) &&
               !lowConfidence &&
               captured.length === 1 &&
               captured[0].every((a) => yes.test(a.transcript))
             ) {
               pending.current = true;
-              latestSend.current("add " + proposed);
+              latestSend.current(
+                proposed.kind === "preview"
+                  ? "preview order"
+                  : "add " + proposed.dish,
+              );
             } else {
               speak(
-                "Nothing added. Please say which option to add, or use the screen.",
+                proposed.kind === "preview"
+                  ? "No preview requested. Please repeat your request."
+                  : "Nothing added. Please say which option to add, or use the screen.",
                 playbackEpoch.current,
               );
             }
@@ -562,25 +574,34 @@ export function useVoice(
             );
             return;
           }
-          if (
-            !previewRef.current &&
-            firstDish &&
-            automatic.current &&
-            allowShortCommand &&
-            (/^(?:happy|appy|at|had) (?:the )?first (?:one|option)[.!]?$/i.test(
-              text,
-            ) ||
-              (/^add (?:the )?first one[.!]?$/i.test(text) &&
-                (lowConfidence || candidates.length !== 1)))
-          ) {
-            clarifyAdd.current = firstDish;
-            setRecover({ text, versions: candidates, parts: captured });
-            report("Did you mean add the first option?");
-            speak(
-              "Did you mean add the first option? Say yes or no.",
-              playbackEpoch.current,
-            );
-            return;
+          // Ask about one specific operation. A reply never approves checkout.
+          if (!previewRef.current && automatic.current && allowShortCommand) {
+            const uncertain = lowConfidence || candidates.length !== 1;
+            const first =
+              /^(?:add (?:the )?first one|pehla wala add karo|(?:पहले|पहला) वाला ऐड करो)[.!।]?$/iu;
+            const previewOnly =
+              /^(?:preview(?: my)? order|order preview dikhao|(?:ऑर्डर |आर्डर )?प्रीव्यू दिखाओ)[.!।]?$/iu;
+            if (
+              firstDish &&
+              ((uncertain && first.test(text)) ||
+                /^(?:happy|appy|at|had) (?:the )?first (?:one|option)[.!]?$/i.test(
+                  text,
+                ))
+            ) {
+              clarifyCommand.current = { kind: "add", dish: firstDish };
+            } else if (uncertain && previewOnly.test(text)) {
+              clarifyCommand.current = { kind: "preview" };
+            }
+            if (clarifyCommand.current) {
+              const question =
+                clarifyCommand.current.kind === "add"
+                  ? "Did you mean add the first option?"
+                  : "Did you mean read the order preview only?";
+              setRecover({ text, versions: candidates, parts: captured });
+              report(question);
+              speak(question + " Say yes or no.", playbackEpoch.current);
+              return;
+            }
           }
           if (
             allowShortCommand &&
@@ -698,7 +719,7 @@ export function useVoice(
           armed.current ||
           repair.current ||
           searchDraft.current ||
-          clarifyAdd.current ||
+          clarifyCommand.current ||
           /^(stop|pause|रुको|स्टॉप|bas karo)$/i.test(text)
         )
           finish();
